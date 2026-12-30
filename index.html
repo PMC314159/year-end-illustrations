@@ -14,12 +14,18 @@
       --accent: #543b49;
       --line: #d8d1cf;
       --well: #eae6e4;
-      --well-hover: #e2d9dd;
       --field: #fff;
       --frame-ink: #30282d;
       --button: #543b49;
       --button-hover: #3d2935;
       --button-ink: #fff;
+      --sheet-paper: var(--paper);
+      --sheet-well: var(--well);
+      --sheet-ink: var(--ink);
+      --sheet-accent: var(--accent);
+      --sheet-muted: var(--muted);
+      --sheet-frame: var(--frame-ink);
+      --sheet-overlay: #ffffff;
       --sans: "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
       --serif: "Batang", "AppleMyungjo", "Noto Serif CJK KR", Georgia, serif;
       --pad: 36px;
@@ -35,9 +41,11 @@
       --accent: #e0c1d8;
       --line: #544a56;
       --well: #373038;
-      --well-hover: #443746;
       --field: #2e2830;
-      --frame-ink: #e7d2e1;
+      --frame-ink: #ffffff;
+      --sheet-ink: #ffffff;
+      --sheet-accent: #ffffff;
+      --sheet-muted: #ffffff;
       --button: #e0c1d8;
       --button-hover: #efd5e8;
       --button-ink: #2c1d29;
@@ -70,6 +78,7 @@
     }
     .editor summary { padding: 9px 11px; cursor: pointer; font-weight: 700; }
     .editor summary:focus-visible { outline-offset: -2px; }
+    .editor-tuning { grid-template-columns: 1.3fr 1fr; }
     .fields {
       display: flex;
       align-items: end;
@@ -91,6 +100,35 @@
     .layout-field { flex-basis: 120px; }
     .theme-field { flex: 1 0 100px; }
     .format-fields { flex-wrap: wrap; }
+    .color-fields {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(134px, 1fr));
+      align-items: start;
+    }
+    .color-field {
+      display: grid;
+      grid-template-columns: 34px minmax(0, 1fr);
+      gap: 4px 6px;
+      min-width: 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .color-field label { grid-column: 1 / -1; }
+    .color-field input[type="color"] { height: 34px; padding: 3px; cursor: pointer; }
+    .color-field .hex { font: 12px ui-monospace, Consolas, monospace; }
+    .color-field .hex:invalid { border-color: #c54862; }
+    .color-reset { margin: 0 10px 10px; }
+    .speed-fields { display: grid; gap: 10px; }
+    .speed-fields .slider { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+    .slider input[type="range"] {
+      grid-column: 1 / -1;
+      min-height: 23px;
+      padding: 0;
+      margin: 0;
+      accent-color: var(--accent);
+      background: transparent;
+    }
+    .slider output { font-size: 13px; color: var(--ink); font-variant-numeric: tabular-nums; }
     .status { margin: 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
     .workspace > .status { margin: 0 0 9px; }
     .toolbar-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px 10px; }
@@ -112,7 +150,7 @@
       min-width: 590px;
       padding: 33px var(--pad) calc(37px + var(--stagger));
       border-radius: 3px;
-      background: var(--paper);
+      background: var(--sheet-paper);
     }
     .sheet[data-layout="4"] { --columns: 4; min-width: 440px; }
     .frame { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -126,7 +164,7 @@
       min-width: 0;
     }
     .year {
-      color: var(--accent);
+      color: var(--sheet-accent);
       font: 700 17px/1.1 Georgia, serif;
       letter-spacing: .18em;
       font-variant-numeric: lining-nums;
@@ -135,7 +173,7 @@
       max-width: 100%;
       margin: 0;
       overflow: hidden;
-      color: var(--ink);
+      color: var(--sheet-ink);
       font: 700 36px/1.12 var(--serif);
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -162,7 +200,7 @@
       padding: 0 9px;
       pointer-events: none;
     }
-    .month-name { position: relative; margin: 0; font-size: 12px; font-weight: 700; color: var(--accent); }
+    .month-name { position: relative; margin: 0; font-size: 12px; font-weight: 700; color: var(--sheet-accent); }
     .month.has-image .month-bar::before {
       position: absolute;
       inset: 0 auto auto 0;
@@ -171,7 +209,7 @@
       background: radial-gradient(ellipse 53px 31px at 0 0, #18111b43, #18111b13 53%, transparent);
       content: "";
     }
-    .month.has-image .month-name { color: white; text-shadow: 0 1px 2px #18111b88; }
+    .month.has-image .month-name { color: var(--sheet-overlay); text-shadow: 0 1px 2px #18111b88; }
     .remove {
       display: grid;
       place-items: center;
@@ -196,11 +234,12 @@
       aspect-ratio: 4 / 5;
       padding: 0;
       border: 0;
-      background: var(--well);
+      background: var(--sheet-well);
       overflow: hidden;
     }
     .art:focus-visible { outline-offset: -3px; z-index: 1; }
-    .art:hover, .art.is-dragging { background: var(--well-hover); }
+    .month.is-editing .art { outline: 2px solid var(--accent); outline-offset: -2px; }
+    .art:hover, .art.is-dragging { background: color-mix(in srgb, var(--sheet-well) 88%, var(--sheet-accent)); }
     .art.is-dragging { outline: 2px dashed var(--accent); outline-offset: -4px; }
     .art-image {
       position: absolute;
@@ -215,7 +254,7 @@
       justify-items: center;
       gap: 9px;
       padding: 5px;
-      color: var(--muted);
+      color: var(--sheet-muted);
       font-size: 11px;
       pointer-events: none;
     }
@@ -247,18 +286,19 @@
       border: 0;
       border-radius: 3px;
       background: transparent;
-      color: var(--muted);
+      color: var(--sheet-muted);
       font-size: 11px;
       text-align: right;
       text-overflow: ellipsis;
     }
     .credit:focus-visible { outline-offset: -3px; }
-    .credit:hover, .credit:focus { background: var(--field); }
+    .credit:hover, .credit:focus { background: var(--sheet-paper); }
     .has-image .credit:not(:focus, :hover) {
-      color: white;
+      color: var(--sheet-overlay);
       text-shadow: 0 1px 3px #18111bba, 0 0 2px #18111b98;
     }
-    .has-image .credit:not(:focus, :hover)::placeholder { color: #fff; }
+    .credit::placeholder { color: var(--sheet-muted); }
+    .has-image .credit:not(:focus, :hover)::placeholder { color: var(--sheet-overlay); }
 
     .crop-dialog {
       width: min(420px, calc(100% - 24px));
@@ -271,6 +311,22 @@
       box-shadow: 0 20px 70px #28242735;
     }
     .crop-dialog::backdrop { background: #28242778; }
+    .crop-editor {
+      margin-bottom: 8px;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: var(--paper);
+      scroll-margin-top: 10px;
+    }
+    .crop-editor summary { padding: 9px 11px; cursor: pointer; font-weight: 700; }
+    .crop-editor-body {
+      display: grid;
+      grid-template-columns: minmax(100px, 155px) minmax(0, 350px);
+      align-items: center;
+      gap: 16px;
+      padding: 0 11px 11px;
+    }
+    .crop-editor .crop-preview { width: 100%; }
     .crop-heading { margin: 0 0 12px; font-size: 16px; }
     .crop-preview {
       position: relative;
@@ -278,13 +334,15 @@
       aspect-ratio: 4 / 5;
       margin-inline: auto;
       overflow: hidden;
-      background: var(--well);
+      background: var(--sheet-well);
       cursor: grab;
       touch-action: none;
       user-select: none;
     }
     .crop-preview:active { cursor: grabbing; }
     .crop-help { margin: 9px 0 13px; color: var(--muted); font-size: 12px; text-align: center; }
+    .crop-editor .crop-help { margin-top: 0; text-align: left; }
+    .crop-editor .crop-actions { justify-content: flex-start; }
     .zoom-row {
       display: grid;
       grid-template-columns: auto minmax(0, 1fr) 4em;
@@ -315,8 +373,8 @@
     .animation-canvas canvas { display: block; width: auto; max-width: 100%; max-height: 68vh; object-fit: contain; }
 
     @media (max-width: 870px) {
-      .editor { grid-template-columns: 1.25fr 1fr; }
-      .editor details:last-child { grid-column: 1 / -1; }
+      .editor:not(.editor-tuning) { grid-template-columns: 1.25fr 1fr; }
+      .editor:not(.editor-tuning) details:last-child { grid-column: 1 / -1; }
     }
     @media (max-width: 560px) {
       :root { --pad: 17px; --gap: 11px; }
@@ -326,6 +384,8 @@
       .pair { font-size: 31px; }
       .status { font-size: 12px; }
       .fields { flex-wrap: wrap; }
+      .editor-tuning { grid-template-columns: 1fr; }
+      .crop-editor-body { grid-template-columns: minmax(90px, .75fr) minmax(0, 1.25fr); gap: 10px; }
     }
   </style>
 </head>
@@ -368,6 +428,52 @@
         </div>
       </details>
     </div>
+    <div class="editor editor-tuning">
+      <details>
+        <summary>테마 색상 직접 지정</summary>
+        <div class="fields color-fields" id="color-fields"></div>
+        <button class="crop-action color-reset" id="reset-colors" type="button">현재 모드 기본색으로</button>
+      </details>
+      <details>
+        <summary>애니메이션 속도</summary>
+        <div class="fields speed-fields">
+          <div class="slider">
+            <label for="frame-time">테두리가 그려지는 시간</label>
+            <output for="frame-time"></output>
+            <input id="frame-time" type="range" min=".3" max="6" step=".01" value="2.45">
+          </div>
+          <div class="slider">
+            <label for="tile-time">일러스트 한 칸이 나타나는 시간</label>
+            <output for="tile-time"></output>
+            <input id="tile-time" type="range" min=".2" max="2" step=".01" value=".86">
+          </div>
+        </div>
+      </details>
+    </div>
+    <details class="crop-editor" id="crop-editor" hidden>
+      <summary id="crop-title"></summary>
+      <div class="crop-editor-body">
+        <div class="crop-preview" id="crop-preview" tabindex="0" role="group" aria-label="일러스트 위치" aria-describedby="crop-help">
+          <img class="art-image" id="crop-image" alt="" draggable="false">
+        </div>
+        <div>
+          <p class="crop-help" id="crop-help">드래그하거나 방향키로 위치를 조절하세요.</p>
+          <div class="zoom-row">
+            <label for="zoom">확대·축소</label>
+            <input id="zoom" type="range" min="50" max="400" step="1" value="100">
+            <output id="zoom-value" for="zoom">100%</output>
+          </div>
+          <div class="crop-actions">
+            <input id="crop-file" type="file" accept="image/*" hidden>
+            <button class="crop-action" id="replace" type="button">이미지 교체</button>
+            <button class="crop-action" id="reset-crop" type="button">초기화</button>
+            <button class="crop-action" id="cancel-crop" type="button">취소</button>
+            <button class="save crop-apply" id="apply-crop" type="button">적용</button>
+          </div>
+          <p class="status" id="crop-status" role="status" hidden></p>
+        </div>
+      </div>
+    </details>
     <p class="status" id="status" role="status">0 / 12장</p>
     <div class="sheet-scroll" tabindex="0" role="region" aria-label="연말정산 편집판">
       <section class="sheet" id="sheet" data-layout="6">
@@ -380,28 +486,6 @@
       </section>
     </div>
   </main>
-  <dialog class="crop-dialog" id="crop-dialog" aria-labelledby="crop-title">
-    <form method="dialog">
-      <h2 class="crop-heading" id="crop-title"></h2>
-      <div class="crop-preview" id="crop-preview" tabindex="0" role="group" aria-label="일러스트 위치" aria-describedby="crop-help">
-        <img class="art-image" id="crop-image" alt="" draggable="false">
-      </div>
-      <p class="crop-help" id="crop-help">드래그하거나 방향키로 위치를 조절하세요.</p>
-      <div class="zoom-row">
-        <label for="zoom">확대·축소</label>
-        <input id="zoom" type="range" min="50" max="400" step="1" value="100">
-        <output id="zoom-value" for="zoom">100%</output>
-      </div>
-      <div class="crop-actions">
-        <input id="crop-file" type="file" accept="image/*" hidden>
-        <button class="crop-action" id="replace" type="button">이미지 교체</button>
-        <button class="crop-action" id="reset-crop" type="button">초기화</button>
-        <button class="crop-action" value="cancel">취소</button>
-        <button class="save crop-apply" id="apply-crop" value="apply">적용</button>
-      </div>
-      <p class="status" id="crop-status" role="status" hidden></p>
-    </form>
-  </dialog>
   <dialog class="crop-dialog preview-dialog" id="preview-dialog" aria-labelledby="preview-title">
     <h2 class="crop-heading" id="preview-title">애니메이션 미리보기</h2>
     <div class="animation-canvas" id="animation-canvas"></div>
@@ -432,6 +516,8 @@
     const pair = document.querySelector('#pair');
     const layout = document.querySelector('#layout');
     const themeSelect = document.querySelector('#theme');
+    const frameTime = document.querySelector('#frame-time');
+    const tileTime = document.querySelector('#tile-time');
     const sheet = document.querySelector('#sheet');
     const sheetYear = document.querySelector('#sheet-year');
     const sheetPair = document.querySelector('#sheet-pair');
@@ -442,7 +528,7 @@
     const previewDialog = document.querySelector('#preview-dialog');
     const previewCanvas = document.querySelector('#animation-canvas');
     const template = document.querySelector('#month-template');
-    const cropDialog = document.querySelector('#crop-dialog');
+    const cropEditor = document.querySelector('#crop-editor');
     const cropPreview = document.querySelector('#crop-preview');
     const cropImage = document.querySelector('#crop-image');
     const cropFile = document.querySelector('#crop-file');
@@ -471,22 +557,130 @@
     pair.addEventListener('input', () => { sheetPair.textContent = pair.value.trim(); });
     layout.addEventListener('change', () => { sheet.dataset.layout = layout.value; });
 
-    const themeKey = 'year-end-illustrations-theme';
-    try {
-      if (localStorage.getItem(themeKey) === 'dark') themeSelect.value = 'dark';
-    } catch {
-      // The page remains usable when browser storage is unavailable.
-    }
-    document.documentElement.dataset.theme = themeSelect.value;
-    themeSelect.addEventListener('change', () => {
-      document.documentElement.dataset.theme = themeSelect.value;
-      paintEditorFrame();
+    const settingsPrefix = 'year-end-illustrations-';
+    const root = document.documentElement;
+    const colorSettings = [
+      { name: 'paper', label: '시트 배경', tokens: ['sheet-paper'] },
+      { name: 'well', label: '빈 칸 배경', tokens: ['sheet-well'] },
+      { name: 'text', label: '시트 글자', tokens: ['sheet-ink', 'sheet-accent', 'sheet-muted'] },
+      { name: 'frame', label: '별 테두리', tokens: ['sheet-frame'] },
+      { name: 'overlay', label: '그림 위 글자', tokens: ['sheet-overlay'] },
+    ];
+
+    function readSetting(key) {
       try {
-        localStorage.setItem(themeKey, themeSelect.value);
+        return localStorage.getItem(settingsPrefix + key);
       } catch {
-        // The current selection still applies without browser storage.
+        return null;
       }
+    }
+
+    function writeSetting(key, value) {
+      try {
+        localStorage.setItem(settingsPrefix + key, value);
+      } catch {
+        // Settings still apply for this session.
+      }
+    }
+
+    function colorValue(value) {
+      const hex = value.trim().replace(/^#/, '').toLowerCase();
+      if (/^[\da-f]{6}$/.test(hex)) return '#' + hex;
+      if (/^[\da-f]{3}$/.test(hex)) return '#' + [...hex].map(digit => digit.repeat(2)).join('');
+      return '';
+    }
+
+    const palettes = Object.fromEntries(['light', 'dark'].map(mode => {
+      const stored = readSetting(`colors-${mode}`);
+      try {
+        return [mode, JSON.parse(stored) || {}];
+      } catch {
+        return [mode, {}];
+      }
+    }));
+
+    const colorFields = document.querySelector('#color-fields');
+    colorFields.innerHTML = colorSettings.map(({ name, label }) => `
+      <div class="color-field">
+        <label for="pick-${name}">${label}</label>
+        <input id="pick-${name}" type="color">
+        <input id="hex-${name}" class="hex" type="text" maxlength="7" spellcheck="false"
+          autocomplete="off" aria-label="${label} HEX">
+      </div>`).join('');
+
+    const colors = colorSettings.map(setting => ({
+      ...setting,
+      picker: document.querySelector(`#pick-${setting.name}`),
+      hex: document.querySelector(`#hex-${setting.name}`),
+    }));
+
+    function applyPalette() {
+      root.dataset.theme = themeSelect.value;
+      const palette = palettes[themeSelect.value];
+      for (const { name, tokens, picker, hex } of colors) {
+        const saved = typeof palette[name] === 'string' && colorValue(palette[name]);
+        for (const token of tokens) {
+          if (saved) root.style.setProperty(`--${token}`, saved);
+          else root.style.removeProperty(`--${token}`);
+        }
+        const color = getComputedStyle(sheet).getPropertyValue(`--${tokens[0]}`).trim();
+        picker.value = colorValue(color);
+        hex.value = picker.value.toUpperCase();
+        hex.setCustomValidity('');
+      }
+      paintEditorFrame();
+    }
+
+    function setColor({ name, tokens, picker, hex }, color) {
+      const mode = themeSelect.value;
+      palettes[mode][name] = color;
+      for (const token of tokens) root.style.setProperty(`--${token}`, color);
+      picker.value = color;
+      hex.value = color.toUpperCase();
+      hex.setCustomValidity('');
+      if (name === 'frame') paintEditorFrame();
+      writeSetting(`colors-${mode}`, JSON.stringify(palettes[mode]));
+    }
+
+    for (const field of colors) {
+      field.picker.addEventListener('input', () => setColor(field, field.picker.value));
+      field.hex.addEventListener('input', () => { field.hex.setCustomValidity(''); });
+      field.hex.addEventListener('change', () => {
+        const color = colorValue(field.hex.value);
+        if (color) setColor(field, color);
+        else {
+          field.hex.setCustomValidity('색상 코드를 #F3A1B2처럼 입력해 주세요.');
+          field.hex.reportValidity();
+        }
+      });
+      field.hex.addEventListener('keydown', event => {
+        if (event.key === 'Enter') field.hex.blur();
+      });
+    }
+
+    if (readSetting('theme') === 'dark') themeSelect.value = 'dark';
+    themeSelect.addEventListener('change', () => {
+      applyPalette();
+      writeSetting('theme', themeSelect.value);
     });
+    document.querySelector('#reset-colors').addEventListener('click', () => {
+      const mode = themeSelect.value;
+      palettes[mode] = {};
+      writeSetting(`colors-${mode}`, '{}');
+      applyPalette();
+    });
+    for (const slider of [frameTime, tileTime]) {
+      const stored = readSetting(slider.id);
+      if (stored && Number.isFinite(Number(stored))) slider.value = stored;
+      const output = document.querySelector(`output[for="${slider.id}"]`);
+      function updateTime() {
+        output.value = `${slider.valueAsNumber}초`;
+        slider.setAttribute('aria-valuetext', output.value);
+      }
+      slider.addEventListener('input', updateTime);
+      slider.addEventListener('change', () => writeSetting(slider.id, slider.value));
+      updateTime();
+    }
 
     function validateYear() {
       if (year.validity.valid) return true;
@@ -508,6 +702,13 @@
       slot.prompt.hidden = Boolean(slot.source);
       slot.remove.hidden = !slot.source;
       slot.art.setAttribute('aria-label', `${slot.name} 일러스트 ${slot.source ? '편집' : '추가'}`);
+      if (slot.source) {
+        slot.art.setAttribute('aria-controls', cropEditor.id);
+        slot.art.setAttribute('aria-expanded', String(slot === cropSlot && cropEditor.open));
+      } else {
+        slot.art.removeAttribute('aria-controls');
+        slot.art.removeAttribute('aria-expanded');
+      }
       applyImageTransform(slot.image, slot.crop);
       showStatus();
     }
@@ -523,16 +724,23 @@
     }
 
     function openCrop(slot) {
-      cropSlot = slot;
-      draftCrop = { ...slot.crop };
-      draftImage = slot.source;
-      cropImage.src = slot.source.src;
-      cropStatus.hidden = true;
-      applyCrop.disabled = false;
-      document.querySelector('#crop-title').textContent = `${slot.name} 일러스트 편집`;
-      cropDialog.returnValue = '';
+      if (cropSlot !== slot) {
+        closeCrop();
+        cropSlot = slot;
+        draftCrop = { ...slot.crop };
+        draftImage = slot.source;
+        cropImage.src = slot.source.src;
+        cropStatus.hidden = true;
+        applyCrop.disabled = false;
+        document.querySelector('#crop-title').textContent = `${slot.name} 일러스트 편집`;
+      }
+      cropEditor.hidden = false;
+      cropEditor.open = true;
+      slot.art.setAttribute('aria-expanded', 'true');
+      slot.art.closest('.month').classList.add('is-editing');
       updateCropPreview();
-      cropDialog.showModal();
+      cropPreview.focus({ preventScroll: true });
+      cropEditor.scrollIntoView({ block: 'start', inline: 'nearest' });
     }
 
     function positionCrop(x, y) {
@@ -572,7 +780,7 @@
     cropFile.addEventListener('change', async () => {
       const file = cropFile.files[0];
       cropFile.value = '';
-      if (!file) return;
+      if (!file || !cropSlot) return;
       const revision = ++cropRevision;
       const url = URL.createObjectURL(file);
       const image = new Image();
@@ -581,14 +789,14 @@
       try {
         image.src = url;
         await image.decode();
-        if (revision !== cropRevision || !cropDialog.open) return;
+        if (revision !== cropRevision) return;
         if (draftImage !== cropSlot.source) URL.revokeObjectURL(draftImage.src);
         draftImage = image;
         draftCrop = { ...defaultCrop };
         cropImage.src = url;
         updateCropPreview();
       } catch {
-        if (revision === cropRevision && cropDialog.open) {
+        if (revision === cropRevision) {
           cropStatus.textContent = '이미지를 열 수 없어요. 다른 이미지 파일을 선택해 주세요.';
           cropStatus.hidden = false;
         }
@@ -597,24 +805,40 @@
         if (revision === cropRevision) applyCrop.disabled = false;
       }
     });
-    cropDialog.addEventListener('close', () => {
-      if (cropDialog.open) return;
+    function closeCrop(apply = false, restoreFocus = false) {
+      if (!cropSlot) return;
+      const slot = cropSlot;
       cropRevision++;
-      if (cropDialog.returnValue === 'apply') {
-        if (draftImage !== cropSlot.source) {
-          URL.revokeObjectURL(cropSlot.source.src);
-          cropSlot.source = draftImage;
-          cropSlot.image.src = draftImage.src;
+      cropEditor.open = false;
+      cropEditor.hidden = true;
+      if (apply) {
+        if (draftImage !== slot.source) {
+          URL.revokeObjectURL(slot.source.src);
+          slot.source = draftImage;
+          slot.image.src = draftImage.src;
         }
-        cropSlot.crop = draftCrop;
-        updateSlot(cropSlot);
-      } else if (draftImage !== cropSlot.source) {
+        slot.crop = draftCrop;
+        updateSlot(slot);
+      } else if (draftImage !== slot.source) {
         URL.revokeObjectURL(draftImage.src);
       }
+      slot.art.setAttribute('aria-expanded', 'false');
+      slot.art.closest('.month').classList.remove('is-editing');
       cropImage.removeAttribute('src');
       cropSlot = null;
       draftImage = null;
       drag = null;
+      if (restoreFocus) slot.art.focus();
+    }
+    applyCrop.addEventListener('click', () => closeCrop(true, true));
+    document.querySelector('#cancel-crop').addEventListener('click', () => closeCrop(false, true));
+    cropEditor.addEventListener('toggle', () => {
+      if (!cropSlot) return;
+      cropSlot.art.setAttribute('aria-expanded', String(cropEditor.open));
+      cropSlot.art.closest('.month').classList.toggle('is-editing', cropEditor.open);
+    });
+    cropEditor.addEventListener('keydown', event => {
+      if (event.key === 'Escape') closeCrop(false, true);
     });
 
     async function setImage(slot, file) {
@@ -629,6 +853,7 @@
         image.src = url;
         await image.decode();
         if (slot.revision !== replacement) return;
+        if (cropSlot === slot) closeCrop();
         if (slot.source) URL.revokeObjectURL(slot.source.src);
         slot.source = image;
         slot.crop = { ...defaultCrop };
@@ -672,6 +897,7 @@
         slot.file.value = '';
       });
       slot.remove.addEventListener('click', () => {
+        if (cropSlot === slot) closeCrop();
         slot.revision++;
         slot.art.disabled = false;
         URL.revokeObjectURL(slot.source.src);
@@ -697,15 +923,14 @@
       updateSlot(slot);
     }
 
-    const borderTime = 2.45;
-    const monthInterval = .43;
-    const entranceTime = .86;
     const clamp01 = value => Math.min(1, Math.max(0, value));
 
     function drawFrame(ctx, width, height, ink, progress = 1) {
       const narrow = width < 560;
-      const outer = narrow ? 5 : 11;
-      const inner = narrow ? 11 : 21;
+      const density = ctx.getTransform().a;
+      const pixelCenter = position => (Math.floor(position * density) + .5) / density;
+      const outer = pixelCenter(narrow ? 5 : 11);
+      const inner = pixelCenter(narrow ? 11 : 21);
       const corner = narrow ? 18 : 28;
       const small = narrow ? 6 : 9;
       const large = small * 1.2;
@@ -732,7 +957,7 @@
       const lengths = paths.map(length);
       let remaining = lengths.reduce((sum, value) => sum + value, 0) * clamp01(progress / .88);
       ctx.save();
-      ctx.lineWidth = narrow ? .65 : .85;
+      ctx.lineWidth = Math.max(narrow ? .8 : 1, 1 / density);
       ctx.strokeStyle = ink;
       ctx.fillStyle = ctx.strokeStyle;
       ctx.lineCap = 'round';
@@ -795,15 +1020,22 @@
       frame.height = Math.round(height * scale);
       const ctx = frame.getContext('2d');
       ctx.scale(scale, scale);
-      const ink = getComputedStyle(document.documentElement).getPropertyValue('--frame-ink').trim();
+      const ink = getComputedStyle(sheet).getPropertyValue('--sheet-frame').trim();
       drawFrame(ctx, width, height, ink);
     }
+    applyPalette();
     new ResizeObserver(paintEditorFrame).observe(frame);
 
     function createScene(targetWidth, format) {
-      const styles = getComputedStyle(document.documentElement);
-      const tokens = ['paper', 'ink', 'muted', 'accent', 'well', 'frame-ink', 'serif', 'sans', 'stagger'];
+      const styles = getComputedStyle(sheet);
+      const tokens = [
+        'sheet-paper', 'sheet-ink', 'sheet-muted', 'sheet-accent',
+        'sheet-well', 'sheet-frame', 'sheet-overlay', 'serif', 'sans', 'stagger',
+      ];
       const theme = Object.fromEntries(tokens.map(name => [name, styles.getPropertyValue(`--${name}`).trim()]));
+      const borderTime = frameTime.valueAsNumber;
+      const entranceTime = tileTime.valueAsNumber;
+      const monthInterval = entranceTime / 2;
       const canvas = document.createElement('canvas');
       const background = document.createElement('canvas');
       const width = 1200;
@@ -824,16 +1056,16 @@
       ctx.scale(scale, scale);
       ctx.textBaseline = 'middle';
 
-      ctx.fillStyle = theme.paper;
+      ctx.fillStyle = theme['sheet-paper'];
       ctx.fillRect(0, 0, width, canvas.height / scale);
       ctx.textAlign = 'center';
       ctx.letterSpacing = '3px';
       ctx.font = '700 17px Georgia, serif';
-      ctx.fillStyle = theme.accent;
+      ctx.fillStyle = theme['sheet-accent'];
       ctx.fillText(year.value, width / 2, 46, 100);
       ctx.letterSpacing = '0px';
       ctx.font = `700 36px ${theme.serif}`;
-      ctx.fillStyle = theme.ink;
+      ctx.fillStyle = theme['sheet-ink'];
       ctx.fillText(pair.value.trim(), width / 2, 83, width - 2 * margin);
 
       const tiles = slots.map((slot, index) => {
@@ -844,7 +1076,7 @@
         tile.height = Math.ceil(artHeight * scale);
         const tileCtx = tile.getContext('2d', { alpha: false });
         tileCtx.scale(tile.width / cardWidth, tile.height / artHeight);
-        tileCtx.fillStyle = theme.well;
+        tileCtx.fillStyle = theme['sheet-well'];
         tileCtx.fillRect(0, 0, cardWidth, artHeight);
 
         const creditText = slot.credit.value.trim();
@@ -871,7 +1103,7 @@
 
         tileCtx.font = `700 12px ${theme.sans}`;
         tileCtx.textBaseline = 'middle';
-        tileCtx.fillStyle = slot.source ? '#fff' : theme.accent;
+        tileCtx.fillStyle = slot.source ? theme['sheet-overlay'] : theme['sheet-accent'];
         if (slot.source) {
           tileCtx.shadowColor = '#18111b88';
           tileCtx.shadowOffsetY = scale;
@@ -881,7 +1113,7 @@
         if (creditText) {
           tileCtx.font = `11px ${theme.sans}`;
           tileCtx.textAlign = 'right';
-          tileCtx.fillStyle = slot.source ? '#fff' : theme.muted;
+          tileCtx.fillStyle = slot.source ? theme['sheet-overlay'] : theme['sheet-muted'];
           if (slot.source) {
             tileCtx.shadowColor = '#18111bba';
             tileCtx.shadowBlur = 3 * scale;
@@ -897,7 +1129,7 @@
         output.drawImage(background, 0, 0);
         output.save();
         output.scale(scale, scale);
-        drawFrame(output, width, canvas.height / scale, theme['frame-ink'], clamp01(time / borderTime));
+        drawFrame(output, width, canvas.height / scale, theme['sheet-frame'], clamp01(time / borderTime));
         tiles.forEach(({ tile, x, y, direction }, index) => {
           const progress = clamp01((time - borderTime - index * monthInterval) / entranceTime);
           if (!progress) return;
