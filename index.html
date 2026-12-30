@@ -130,6 +130,10 @@
     .layout-field { flex-basis: 120px; }
     .theme-field { flex: 1 0 100px; }
     .format-fields { flex-wrap: wrap; }
+    .ratio-field { flex: 1 0 100px; }
+    .pair-font-fields { align-items: end; flex-wrap: wrap; }
+    .pair-font-fields label { flex: 1 0 128px; }
+    .pair-font-fields button { min-height: 34px; }
     .color-fields {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(134px, 1fr));
@@ -204,7 +208,7 @@
       margin: 0;
       overflow: hidden;
       color: var(--sheet-ink);
-      font: 700 36px/1.12 var(--serif);
+      font: var(--pair-weight, 700) 36px/1.12 var(--pair-font, var(--serif));
       text-overflow: ellipsis;
       white-space: nowrap;
     }
@@ -375,20 +379,6 @@
     .crop-editor .crop-help { margin-top: 0; text-align: left; }
     .crop-editor .crop-actions { justify-content: flex-start; }
     .crop-controls { display: grid; gap: 7px; }
-    .crop-ratio {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
-      align-items: center;
-      gap: 10px;
-      font-size: 13px;
-    }
-    .crop-ratio select {
-      min-width: 0;
-      padding: 5px;
-      border: 1px solid var(--line);
-      border-radius: 4px;
-      background: var(--field);
-    }
     .crop-slider {
       display: grid;
       grid-template-columns: 4.5em minmax(0, 1fr) 6em;
@@ -448,6 +438,11 @@
           <label class="year-field">연도<input id="year" inputmode="numeric" maxlength="4" autocomplete="off"></label>
           <label class="pair-field">페어명<input id="pair" maxlength="60" autocomplete="off"></label>
         </div>
+        <div class="fields pair-font-fields">
+          <label>페어명 글꼴<select id="pair-font"><option value="">기본 명조</option></select></label>
+          <input id="pair-font-file" type="file" accept=".woff2,.woff,.ttf,.otf" hidden>
+          <button class="crop-action" id="upload-pair-font" type="button">글꼴 올리기</button>
+        </div>
       </details>
       <details open>
         <summary>배치·색상</summary>
@@ -464,6 +459,19 @@
             <select id="theme">
               <option value="light">화이트 모드</option>
               <option value="dark">다크 모드</option>
+            </select>
+          </label>
+          <label class="ratio-field">
+            전체 일러스트 비율
+            <select id="art-ratio">
+              <option value="1/1">1:1</option>
+              <option value="4/5" selected>4:5</option>
+              <option value="3/4">3:4</option>
+              <option value="2/3">2:3</option>
+              <option value="9/16">9:16</option>
+              <option value="4/3">4:3</option>
+              <option value="3/2">3:2</option>
+              <option value="16/9">16:9</option>
             </select>
           </label>
         </div>
@@ -534,19 +542,6 @@
         <div>
           <p class="crop-help" id="crop-help">드래그하거나 방향키로 위치를 조절하세요.</p>
           <div class="crop-controls">
-            <div class="crop-ratio">
-              <label for="crop-ratio">칸 비율</label>
-              <select id="crop-ratio">
-                <option value="1/1">1:1</option>
-                <option value="4/5" selected>4:5</option>
-                <option value="3/4">3:4</option>
-                <option value="2/3">2:3</option>
-                <option value="9/16">9:16</option>
-                <option value="4/3">4:3</option>
-                <option value="3/2">3:2</option>
-                <option value="16/9">16:9</option>
-              </select>
-            </div>
             <div class="crop-slider">
               <label for="zoom">확대·축소</label>
               <input id="zoom" type="range" min="50" max="400" step="1" value="100">
@@ -614,7 +609,10 @@
   <script>
     const year = document.querySelector('#year');
     const pair = document.querySelector('#pair');
+    const pairFont = document.querySelector('#pair-font');
+    const pairFontFile = document.querySelector('#pair-font-file');
     const layout = document.querySelector('#layout');
+    const artRatio = document.querySelector('#art-ratio');
     const themeSelect = document.querySelector('#theme');
     const frameTime = document.querySelector('#frame-time');
     const tileTime = document.querySelector('#tile-time');
@@ -635,7 +633,6 @@
     const cropFile = document.querySelector('#crop-file');
     const cropStatus = document.querySelector('#crop-status');
     const applyCrop = document.querySelector('#apply-crop');
-    const cropRatio = document.querySelector('#crop-ratio');
     const zoom = document.querySelector('#zoom');
     const zoomValue = document.querySelector('#zoom-value');
     const moveX = document.querySelector('#move-x');
@@ -643,9 +640,10 @@
     const moveXValue = document.querySelector('#move-x-value');
     const moveYValue = document.querySelector('#move-y-value');
     const currentYear = String(new Date().getFullYear());
-    const defaultCrop = { x: 0, y: 0, scale: 1, ratio: '4/5' };
+    const defaultCrop = { x: 0, y: 0, scale: 1 };
     const slots = [];
     let pendingUploads = 0;
+    let loadingPairFont = false;
     let exporting = false;
     let cropSlot;
     let draftCrop;
@@ -666,6 +664,7 @@
     const settingsPrefix = 'year-end-illustrations-';
     const root = document.documentElement;
     const colorSettings = [
+      { name: 'foreground', label: '글씨·테두리 공통 색', tokens: [] },
       { name: 'paper', label: '시트 배경', tokens: ['sheet-paper'] },
       { name: 'well', label: '빈 칸 배경', tokens: ['sheet-well'] },
       { name: 'text', label: '시트 글자', tokens: ['sheet-ink', 'sheet-accent', 'sheet-muted'] },
@@ -687,6 +686,119 @@
       } catch {
         // Settings still apply for this session.
       }
+    }
+
+    const savedRatio = readSetting('art-ratio');
+    if ([...artRatio.options].some(option => option.value === savedRatio)) artRatio.value = savedRatio;
+    root.style.setProperty('--art-ratio', artRatio.value);
+    artRatio.addEventListener('change', () => {
+      root.style.setProperty('--art-ratio', artRatio.value);
+      writeSetting('art-ratio', artRatio.value);
+    });
+
+    const pairFonts = [
+      ['aileron', 'Aileron', 400, 'notosanskr'],
+      ['intertight', 'Inter Tight', 700, 'pretendard'],
+      ['montserrat', 'Montserrat', 800, 'notosanskr'],
+      ['dmsans', 'DM Sans', 500, 'pretendard'],
+      ['bebasneue', 'Bebas Neue', 400, 'blackhansans'],
+      ['playfairdisplay', 'Playfair Display', 650, 'notoserifkr'],
+      ['cormorantgaramond', 'Cormorant Garamond', 400, 'gowunbatang'],
+      ['dmserifdisplay', 'DM Serif Display', 400, 'nanummyeongjo'],
+      ['notosanskr', 'Noto Sans KR (본고딕)', 700],
+      ['notoserifkr', 'Noto Serif KR (본명조)', 700],
+      ['gowunbatang', 'Gowun Batang (고운바탕)', 400],
+      ['nanummyeongjo', 'Nanum Myeongjo (나눔명조)', 400],
+      ['blackhansans', 'Black Han Sans (검은고딕)', 400],
+      ['pretendard', 'Pretendard (프리텐다드)', 700],
+    ];
+    const fontWeights = {
+      intertight: '100 900', montserrat: '100 900', dmsans: '100 1000', playfairdisplay: '400 900',
+      cormorantgaramond: '300 700', notosanskr: '100 900', notoserifkr: '200 900', pretendard: '45 930',
+    };
+    const fontLoads = new Map();
+    let fontRevision = 0;
+    let appliedPairFont = '';
+    let customPairFace;
+    for (const [key, label] of pairFonts) pairFont.add(new Option(label, key));
+
+    function loadPairFont(key) {
+      if (!fontLoads.has(key)) {
+        const face = new FontFace(`YearEnd-${key}`, `url("./fonts/${key}.woff2") format("woff2")`,
+          { weight: fontWeights[key] || '400' });
+        fontLoads.set(key, face.load().then(loaded => {
+          document.fonts.add(loaded);
+          return loaded.family;
+        }).catch(error => {
+          fontLoads.delete(key);
+          throw error;
+        }));
+      }
+      return fontLoads.get(key);
+    }
+
+    function showPairFont(key, families, weight) {
+      appliedPairFont = key;
+      pairFont.value = key;
+      if (families.length) {
+        sheetPair.style.setProperty('--pair-font', [...families.map(family => `"${family}"`), 'var(--serif)'].join(', '));
+        sheetPair.style.setProperty('--pair-weight', weight);
+      } else {
+        sheetPair.style.removeProperty('--pair-font');
+        sheetPair.style.removeProperty('--pair-weight');
+      }
+    }
+
+    async function changePairFont(key, file) {
+      const revision = ++fontRevision;
+      loadingPairFont = true;
+      updateToolbar();
+      try {
+        if (file) {
+          const face = new FontFace(`YearEnd-Custom-${revision}`, await file.arrayBuffer());
+          const [, fallback] = await Promise.all([face.load(), loadPairFont('notosanskr')]);
+          if (revision !== fontRevision) return;
+          if (customPairFace) document.fonts.delete(customPairFace);
+          customPairFace = face;
+          document.fonts.add(face);
+          pairFont.querySelector('option[value="custom"]')?.remove();
+          pairFont.add(new Option(file.name, 'custom'));
+          showPairFont('custom', [face.family, fallback], 400);
+        } else if (key === 'custom' && customPairFace) {
+          showPairFont(key, [customPairFace.family, 'YearEnd-notosanskr'], 400);
+        } else if (key) {
+          const [, , weight, fallback] = pairFonts.find(([id]) => id === key);
+          const families = await Promise.all([key, fallback].filter(Boolean).map(loadPairFont));
+          if (revision !== fontRevision) return;
+          showPairFont(key, families, weight);
+          writeSetting('pair-font', key);
+        } else {
+          showPairFont('', [], 700);
+          writeSetting('pair-font', '');
+        }
+      } catch {
+        if (revision === fontRevision) {
+          pairFont.value = appliedPairFont;
+          showStatus(file ? '글꼴을 열 수 없어요. WOFF2, WOFF, TTF, OTF 파일을 선택해 주세요.' : '글꼴을 불러오지 못했어요. 다시 선택해 주세요.');
+        }
+      } finally {
+        if (revision === fontRevision) {
+          loadingPairFont = false;
+          updateToolbar();
+        }
+      }
+    }
+    pairFont.addEventListener('change', () => changePairFont(pairFont.value));
+    document.querySelector('#upload-pair-font').addEventListener('click', () => pairFontFile.click());
+    pairFontFile.addEventListener('change', () => {
+      const file = pairFontFile.files[0];
+      pairFontFile.value = '';
+      if (file) changePairFont('custom', file);
+    });
+    const previousPairFont = readSetting('pair-font');
+    if (pairFonts.some(([id]) => id === previousPairFont)) {
+      pairFont.value = previousPairFont;
+      changePairFont(previousPairFont);
     }
 
     function colorValue(value) {
@@ -719,33 +831,43 @@
       picker: document.querySelector(`#pick-${setting.name}`),
       hex: document.querySelector(`#hex-${setting.name}`),
     }));
+    const [foregroundColor, ...separateColors] = colors;
+
+    function showSwatch(field, color) {
+      field.picker.value = colorValue(color);
+      field.hex.value = field.picker.value.toUpperCase();
+      field.hex.setCustomValidity('');
+    }
 
     function applyPalette() {
       root.dataset.theme = themeSelect.value;
       const palette = palettes[themeSelect.value];
-      for (const { name, tokens, picker, hex } of colors) {
+      for (const field of separateColors) {
+        const { name, tokens } = field;
         const saved = typeof palette[name] === 'string' && colorValue(palette[name]);
         for (const token of tokens) {
           if (saved) root.style.setProperty(`--${token}`, saved);
           else root.style.removeProperty(`--${token}`);
         }
         const color = getComputedStyle(sheet).getPropertyValue(`--${tokens[0]}`).trim();
-        picker.value = colorValue(color);
-        hex.value = picker.value.toUpperCase();
-        hex.setCustomValidity('');
+        showSwatch(field, color);
       }
+      showSwatch(foregroundColor, getComputedStyle(sheet).getPropertyValue('--sheet-ink').trim());
       paintEditorFrame();
       paintFrameChoices();
     }
 
-    function setColor({ name, tokens, picker, hex }, color) {
+    function setColor(field, color) {
       const mode = themeSelect.value;
-      palettes[mode][name] = color;
-      for (const token of tokens) root.style.setProperty(`--${token}`, color);
-      picker.value = color;
-      hex.value = color.toUpperCase();
-      hex.setCustomValidity('');
-      if (name === 'frame') {
+      const linked = field === foregroundColor;
+      const targets = linked ? separateColors.filter(({ name }) => ['text', 'frame', 'overlay'].includes(name)) : [field];
+      for (const target of targets) {
+        palettes[mode][target.name] = color;
+        for (const token of target.tokens) root.style.setProperty(`--${token}`, color);
+        showSwatch(target, color);
+      }
+      if (linked || field.name === 'text') showSwatch(foregroundColor, color);
+      if (linked || field.name === 'frame') {
         paintEditorFrame();
         paintFrameChoices();
       }
@@ -815,7 +937,7 @@
       status.textContent = message || `${count} / 12장`;
     }
     function updateToolbar() {
-      toolbarButtons.forEach(button => { button.disabled = exporting || pendingUploads > 0; });
+      toolbarButtons.forEach(button => { button.disabled = exporting || loadingPairFont || pendingUploads > 0; });
     }
 
     function updateSlot(slot) {
@@ -831,7 +953,6 @@
         slot.art.removeAttribute('aria-controls');
         slot.art.removeAttribute('aria-expanded');
       }
-      slot.art.style.setProperty('--art-ratio', slot.crop.ratio);
       applyImageTransform(slot.image, slot.crop);
       showStatus();
     }
@@ -841,8 +962,6 @@
     }
 
     function updateCropPreview() {
-      cropRatio.value = draftCrop.ratio;
-      cropPreview.style.setProperty('--art-ratio', draftCrop.ratio);
       applyImageTransform(cropImage, draftCrop);
       zoom.value = Math.round(draftCrop.scale * 100);
       zoomValue.value = `${zoom.value}%`;
@@ -908,10 +1027,6 @@
     });
     moveX.addEventListener('input', () => positionCrop(moveX.valueAsNumber / 100, draftCrop.y));
     moveY.addEventListener('input', () => positionCrop(draftCrop.x, moveY.valueAsNumber / 100));
-    cropRatio.addEventListener('change', () => {
-      draftCrop.ratio = cropRatio.value;
-      updateCropPreview();
-    });
     document.querySelector('#reset-crop').addEventListener('click', () => {
       draftCrop = { ...defaultCrop };
       updateCropPreview();
@@ -932,7 +1047,7 @@
         if (revision !== cropRevision) return;
         if (draftImage !== cropSlot.source) URL.revokeObjectURL(draftImage.src);
         draftImage = image;
-        draftCrop = { ...defaultCrop, ratio: draftCrop.ratio };
+        draftCrop = { ...defaultCrop };
         cropImage.src = url;
         updateCropPreview();
       } catch {
@@ -996,7 +1111,7 @@
         if (cropSlot === slot) closeCrop();
         if (slot.source) URL.revokeObjectURL(slot.source.src);
         slot.source = image;
-        slot.crop = { ...defaultCrop, ratio: slot.crop.ratio };
+        slot.crop = { ...defaultCrop };
         slot.image.src = url;
         updateSlot(slot);
       } catch {
@@ -1281,9 +1396,10 @@
 
     function createScene(targetWidth, format) {
       const styles = getComputedStyle(sheet);
+      const pairStyle = getComputedStyle(sheetPair);
       const tokens = [
         'sheet-paper', 'sheet-ink', 'sheet-muted', 'sheet-accent',
-        'sheet-well', 'sheet-frame', 'sheet-overlay', 'serif', 'sans', 'stagger', 'row-gap',
+        'sheet-well', 'sheet-frame', 'sheet-overlay', 'sans', 'stagger', 'row-gap',
       ];
       const theme = Object.fromEntries(tokens.map(name => [name, styles.getPropertyValue(`--${name}`).trim()]));
       const borderTime = frameTime.valueAsNumber;
@@ -1302,22 +1418,10 @@
       const gridTop = 128;
       const stagger = parseFloat(theme.stagger);
       const cardWidth = (width - 2 * margin - (columns - 1) * gap) / columns;
-      const boxes = [];
-      let rowTop = gridTop;
-      for (let row = 0; row < rows; row++) {
-        let rowHeight = 0;
-        const first = row * columns;
-        slots.slice(first, first + columns).forEach((slot, column) => {
-          const [ratioWidth, ratioHeight] = slot.crop.ratio.split('/').map(Number);
-          const artHeight = cardWidth * ratioHeight / ratioWidth;
-          const offset = ((first + column) % 2) * stagger;
-          const x = margin + column * (cardWidth + gap);
-          boxes.push({ x, y: rowTop + offset, artHeight });
-          rowHeight = Math.max(rowHeight, artHeight + offset);
-        });
-        rowTop += rowHeight + rowGap;
-      }
-      const height = Math.ceil(rowTop - rowGap + margin);
+      const [ratioWidth, ratioHeight] = artRatio.value.split('/').map(Number);
+      const artHeight = cardWidth * ratioHeight / ratioWidth;
+      const rowHeight = artHeight + stagger;
+      const height = Math.ceil(gridTop + rows * rowHeight + (rows - 1) * rowGap + margin);
       canvas.width = background.width = targetWidth;
       canvas.height = background.height = Math.ceil(height * scale / 2) * 2;
       const output = canvas.getContext('2d', { alpha: false, willReadFrequently: format === 'gif' });
@@ -1333,12 +1437,13 @@
       ctx.fillStyle = theme['sheet-accent'];
       ctx.fillText(year.value, width / 2, 46, 100);
       ctx.letterSpacing = '0px';
-      ctx.font = `700 36px ${theme.serif}`;
+      ctx.font = `${pairStyle.fontWeight} 36px ${pairStyle.fontFamily}`;
       ctx.fillStyle = theme['sheet-ink'];
       ctx.fillText(pair.value.trim(), width / 2, 83, width - 2 * margin);
 
       const tiles = slots.map((slot, index) => {
-        const { x, y, artHeight } = boxes[index];
+        const x = margin + (index % columns) * (cardWidth + gap);
+        const y = gridTop + Math.floor(index / columns) * (rowHeight + rowGap) + (index % 2) * stagger;
         const tile = document.createElement('canvas');
         tile.width = Math.ceil(cardWidth * scale);
         tile.height = Math.ceil(artHeight * scale);
