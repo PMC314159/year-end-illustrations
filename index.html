@@ -1562,9 +1562,18 @@
         tiles.forEach(({ tile, x, y, artHeight, direction }, index) => {
           const progress = clamp01((time - borderTime - index * monthInterval) / entranceTime);
           if (!progress) return;
-          const remaining = (1 - progress) ** 2;
-          output.globalAlpha = 1 - remaining;
-          output.drawImage(tile, x, y + direction * remaining * 25, cardWidth, artHeight);
+          if (progress >= 1 - 1e-6) {
+            output.drawImage(tile, x, y, cardWidth, artHeight);
+            return;
+          }
+          const revealed = Math.floor(artHeight * (1 - (1 - progress) ** 2) * scale) / scale;
+          const top = direction > 0 ? y + artHeight - revealed : y;
+          output.save();
+          output.beginPath();
+          output.rect(x, top, cardWidth, revealed);
+          output.clip();
+          output.drawImage(tile, x, y, cardWidth, artHeight);
+          output.restore();
         });
         output.restore();
       }
@@ -1622,15 +1631,16 @@
       const { GIFEncoder, quantize, applyPalette } = await loadEncoderLibrary('./vendor/encoders.js', 'YearEndEncoders');
       const gif = GIFEncoder();
       const { canvas, output, completeTime, duration, render } = scene;
+      render(completeTime);
+      const palette = quantize(output.getImageData(0, 0, canvas.width, canvas.height).data, 256);
       const step = .08;
       const frames = Math.ceil(completeTime / step);
       for (let index = 0; index <= frames; index++) {
         render(index * step);
         const rgba = output.getImageData(0, 0, canvas.width, canvas.height).data;
-        const palette = quantize(rgba, 256);
         const pixels = applyPalette(rgba, palette);
         const delay = index === frames ? Math.round((duration - index * step) * 100) * 10 : step * 1000;
-        gif.writeFrame(pixels, canvas.width, canvas.height, { palette, delay, repeat: 0 });
+        gif.writeFrame(pixels, canvas.width, canvas.height, index === 0 ? { palette, delay, repeat: 0 } : { delay });
         if (index % 4 === 0) {
           showStatus(`GIF 만드는 중 · ${Math.round(100 * index / frames)}%`);
           await new Promise(resolve => setTimeout(resolve, 0));
@@ -1662,7 +1672,7 @@
       const config = {
         codec: 'avc',
         bitrate: Math.min(26_000_000, Math.max(12_000_000, canvas.width * canvas.height * 7)),
-        keyFrameInterval: 1,
+        keyFrameInterval: 4,
         latencyMode: 'quality',
         hardwareAcceleration: 'prefer-software',
       };
@@ -1687,7 +1697,7 @@
       const { createH264MP4Encoder } = await loadEncoderLibrary('./vendor/h264.js', 'HME');
       const encoder = await createH264MP4Encoder();
       const { width, height } = scene.canvas;
-      Object.assign(encoder, { width, height, frameRate, quantizationParameter: 17, speed: 6, groupOfPictures: frameRate });
+      Object.assign(encoder, { width, height, frameRate, quantizationParameter: 17, speed: 6, groupOfPictures: frameRate * 4 });
       let pixels;
       try {
         encoder.initialize();
