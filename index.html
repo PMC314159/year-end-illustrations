@@ -1503,8 +1503,8 @@
         const x = margin + (index % columns) * (cardWidth + gap);
         const y = gridTop + Math.floor(index / columns) * (rowHeight + rowGap) + (index % 2) * stagger;
         const tile = document.createElement('canvas');
-        tile.width = Math.ceil(cardWidth * scale);
-        tile.height = Math.ceil(artHeight * scale);
+        tile.width = Math.round(cardWidth * scale);
+        tile.height = Math.round(artHeight * scale);
         const tileCtx = tile.getContext('2d', { alpha: false });
         tileCtx.imageSmoothingQuality = 'high';
         tileCtx.scale(tile.width / cardWidth, tile.height / artHeight);
@@ -1549,7 +1549,8 @@
           tileCtx.shadowBlur = 3 * scale;
           tileCtx.fillText(creditText, cardWidth - 9, artHeight - 14.5, Math.min(cardWidth * .78, 180) - 10);
         }
-        return { tile, x, y, artHeight, direction: index % 2 ? -1 : 1 };
+        // 정수 픽셀에 맞춰 두면 등장 중과 완료 후의 픽셀이 똑같다.
+        return { tile, left: Math.round(x * scale), top: Math.round(y * scale), direction: index % 2 ? -1 : 1 };
       });
 
       const completeTime = borderTime + (tiles.length - 1) * monthInterval + entranceTime;
@@ -1559,23 +1560,15 @@
         output.save();
         output.scale(scale, scale);
         drawFrame(output, width, canvas.height / scale, theme['sheet-frame'], clamp01(time / borderTime), frameDesign);
-        tiles.forEach(({ tile, x, y, artHeight, direction }, index) => {
-          const progress = clamp01((time - borderTime - index * monthInterval) / entranceTime);
-          if (!progress) return;
-          if (progress >= 1 - 1e-6) {
-            output.drawImage(tile, x, y, cardWidth, artHeight);
-            return;
-          }
-          const revealed = Math.floor(artHeight * (1 - (1 - progress) ** 2) * scale) / scale;
-          const top = direction > 0 ? y + artHeight - revealed : y;
-          output.save();
-          output.beginPath();
-          output.rect(x, top, cardWidth, revealed);
-          output.clip();
-          output.drawImage(tile, x, y, cardWidth, artHeight);
-          output.restore();
-        });
         output.restore();
+        tiles.forEach(({ tile, left, top, direction }, index) => {
+          const progress = clamp01((time - borderTime - index * monthInterval) / entranceTime);
+          const { width, height } = tile;
+          const revealed = progress >= 1 - 1e-6 ? height : Math.floor(height * (1 - (1 - progress) ** 2));
+          if (!revealed) return;
+          const offset = direction > 0 ? height - revealed : 0;
+          output.drawImage(tile, 0, offset, width, revealed, left, top + offset, width, revealed);
+        });
       }
       return { canvas, output, render, duration, completeTime };
     }
@@ -1672,7 +1665,8 @@
       const config = {
         codec: 'avc',
         bitrate: Math.min(26_000_000, Math.max(12_000_000, canvas.width * canvas.height * 7)),
-        keyFrameInterval: 4,
+        // 키프레임마다 화면 전체가 다시 압축되어 깜박이므로 첫 프레임에만 둔다.
+        keyFrameInterval: Math.ceil(scene.duration) + 1,
         latencyMode: 'quality',
         hardwareAcceleration: 'prefer-software',
       };
@@ -1693,11 +1687,39 @@
       }
     }
 
+    // 소프트웨어 인코더는 키프레임 표(stss)를 쓰지 않아 탐색이 어긋난다.
+    // moov가 파일 끝에 있으므로 상위 상자 크기만 늘리고 "첫 프레임만 키프레임" 표를 끼워 넣는다.
+    function markFirstKeyFrame(file) {
+      const view = new DataView(file.buffer, file.byteOffset, file.byteLength);
+      let start = 0;
+      let end = file.length;
+      const parents = [];
+      for (const name of ['moov', 'trak', 'mdia', 'minf', 'stbl']) {
+        let found = false;
+        while (start + 8 <= end) {
+          const size = view.getUint32(start);
+          if (size < 8) break;
+          if (String.fromCharCode(...file.subarray(start + 4, start + 8)) === name) {
+            parents.push([start, size]);
+            end = start + size;
+            start += 8;
+            found = true;
+            break;
+          }
+          start += size;
+        }
+        if (!found) throw new Error('MP4 구조를 읽지 못했어요.');
+      }
+      const table = new Uint8Array([0, 0, 0, 20, 115, 116, 115, 115, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1]);
+      for (const [offset, size] of parents) view.setUint32(offset, size + table.length);
+      return [file.subarray(0, end), table, file.subarray(end)];
+    }
+
     async function encodeSoftwareMp4(scene, frameRate) {
       const { createH264MP4Encoder } = await loadEncoderLibrary('./vendor/h264.js', 'HME');
       const encoder = await createH264MP4Encoder();
       const { width, height } = scene.canvas;
-      Object.assign(encoder, { width, height, frameRate, quantizationParameter: 17, speed: 6, groupOfPictures: frameRate });
+      Object.assign(encoder, { width, height, frameRate, quantizationParameter: 17, speed: 6, groupOfPictures: Math.ceil(scene.duration + 1) * frameRate });
       let pixels;
       try {
         encoder.initialize();
@@ -1708,7 +1730,7 @@
         encoder.finalize();
         const file = encoder.FS.readFile(encoder.outputFilename);
         encoder.FS.unlink(encoder.outputFilename);
-        return new Blob([file], { type: 'video/mp4' });
+        return new Blob(markFirstKeyFrame(file), { type: 'video/mp4' });
       } finally {
         encoder.delete();
       }
