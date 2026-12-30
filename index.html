@@ -30,6 +30,7 @@
       --serif: "Batang", "AppleMyungjo", "Noto Serif CJK KR", Georgia, serif;
       --pad: 36px;
       --gap: 16px;
+      --row-gap: 24px;
       --stagger: 10px;
     }
     :root[data-theme="dark"] {
@@ -148,7 +149,7 @@
       --columns: 6;
       position: relative;
       min-width: 590px;
-      padding: 33px var(--pad) calc(37px + var(--stagger));
+      padding: 33px var(--pad) 37px;
       border-radius: 3px;
       background: var(--sheet-paper);
     }
@@ -182,13 +183,14 @@
     .months {
       display: grid;
       grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-      gap: var(--gap);
+      align-items: start;
+      gap: var(--row-gap) var(--gap);
     }
     .month {
       position: relative;
       min-width: 0;
     }
-    .month:nth-child(even) { top: var(--stagger); }
+    .month:nth-child(even) { margin-top: var(--stagger); }
     .month-bar {
       position: absolute;
       inset: 0 0 auto;
@@ -231,7 +233,7 @@
       display: grid;
       place-items: center;
       width: 100%;
-      aspect-ratio: 4 / 5;
+      aspect-ratio: var(--art-ratio, 4 / 5);
       padding: 0;
       border: 0;
       background: var(--sheet-well);
@@ -331,7 +333,7 @@
     .crop-preview {
       position: relative;
       width: min(100%, 260px, 48vh);
-      aspect-ratio: 4 / 5;
+      aspect-ratio: var(--art-ratio, 4 / 5);
       margin-inline: auto;
       overflow: hidden;
       background: var(--sheet-well);
@@ -343,15 +345,30 @@
     .crop-help { margin: 9px 0 13px; color: var(--muted); font-size: 12px; text-align: center; }
     .crop-editor .crop-help { margin-top: 0; text-align: left; }
     .crop-editor .crop-actions { justify-content: flex-start; }
-    .zoom-row {
+    .crop-controls { display: grid; gap: 7px; }
+    .crop-ratio {
       display: grid;
-      grid-template-columns: auto minmax(0, 1fr) 4em;
+      grid-template-columns: auto minmax(0, 1fr);
       align-items: center;
       gap: 10px;
       font-size: 13px;
     }
-    .zoom-row input { width: 100%; margin: 0; accent-color: var(--accent); }
-    .zoom-row output { text-align: right; font-variant-numeric: tabular-nums; }
+    .crop-ratio select {
+      min-width: 0;
+      padding: 5px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: var(--field);
+    }
+    .crop-slider {
+      display: grid;
+      grid-template-columns: 4.5em minmax(0, 1fr) 6em;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+    }
+    .crop-slider input { width: 100%; margin: 0; accent-color: var(--accent); }
+    .crop-slider output { text-align: right; font-variant-numeric: tabular-nums; }
     .crop-actions {
       display: flex;
       flex-wrap: wrap;
@@ -379,13 +396,15 @@
     @media (max-width: 560px) {
       :root { --pad: 17px; --gap: 11px; }
       .workspace { width: calc(100% - 24px); margin-top: 13px; }
-      .sheet { padding-block: 22px calc(19px + var(--stagger)); }
+      .sheet { padding-block: 22px 19px; }
       .sheet-heading { margin-bottom: 17px; }
       .pair { font-size: 31px; }
       .status { font-size: 12px; }
       .fields { flex-wrap: wrap; }
       .editor-tuning { grid-template-columns: 1fr; }
       .crop-editor-body { grid-template-columns: minmax(90px, .75fr) minmax(0, 1.25fr); gap: 10px; }
+      .crop-slider { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 5px; }
+      .crop-slider input { grid-column: 1 / -1; grid-row: 2; }
     }
   </style>
 </head>
@@ -440,12 +459,12 @@
           <div class="slider">
             <label for="frame-time">테두리가 그려지는 시간</label>
             <output for="frame-time"></output>
-            <input id="frame-time" type="range" min=".3" max="6" step=".01" value="2.45">
+            <input id="frame-time" type="range" min=".3" max="6" step=".01" value="3.2">
           </div>
           <div class="slider">
             <label for="tile-time">일러스트 한 칸이 나타나는 시간</label>
             <output for="tile-time"></output>
-            <input id="tile-time" type="range" min=".2" max="2" step=".01" value=".86">
+            <input id="tile-time" type="range" min=".2" max="2" step=".01" value="1.15">
           </div>
         </div>
       </details>
@@ -458,10 +477,35 @@
         </div>
         <div>
           <p class="crop-help" id="crop-help">드래그하거나 방향키로 위치를 조절하세요.</p>
-          <div class="zoom-row">
-            <label for="zoom">확대·축소</label>
-            <input id="zoom" type="range" min="50" max="400" step="1" value="100">
-            <output id="zoom-value" for="zoom">100%</output>
+          <div class="crop-controls">
+            <div class="crop-ratio">
+              <label for="crop-ratio">칸 비율</label>
+              <select id="crop-ratio">
+                <option value="1/1">1:1</option>
+                <option value="4/5" selected>4:5</option>
+                <option value="3/4">3:4</option>
+                <option value="2/3">2:3</option>
+                <option value="9/16">9:16</option>
+                <option value="4/3">4:3</option>
+                <option value="3/2">3:2</option>
+                <option value="16/9">16:9</option>
+              </select>
+            </div>
+            <div class="crop-slider">
+              <label for="zoom">확대·축소</label>
+              <input id="zoom" type="range" min="50" max="400" step="1" value="100">
+              <output id="zoom-value" for="zoom">100%</output>
+            </div>
+            <div class="crop-slider">
+              <label for="move-x">좌우 이동</label>
+              <input id="move-x" type="range" min="-49" max="49" step=".1" value="0">
+              <output id="move-x-value" for="move-x">가운데</output>
+            </div>
+            <div class="crop-slider">
+              <label for="move-y">상하 이동</label>
+              <input id="move-y" type="range" min="-49" max="49" step=".1" value="0">
+              <output id="move-y-value" for="move-y">가운데</output>
+            </div>
           </div>
           <div class="crop-actions">
             <input id="crop-file" type="file" accept="image/*" hidden>
@@ -534,10 +578,15 @@
     const cropFile = document.querySelector('#crop-file');
     const cropStatus = document.querySelector('#crop-status');
     const applyCrop = document.querySelector('#apply-crop');
+    const cropRatio = document.querySelector('#crop-ratio');
     const zoom = document.querySelector('#zoom');
     const zoomValue = document.querySelector('#zoom-value');
+    const moveX = document.querySelector('#move-x');
+    const moveY = document.querySelector('#move-y');
+    const moveXValue = document.querySelector('#move-x-value');
+    const moveYValue = document.querySelector('#move-y-value');
     const currentYear = String(new Date().getFullYear());
-    const defaultCrop = { x: 0, y: 0, scale: 1 };
+    const defaultCrop = { x: 0, y: 0, scale: 1, ratio: '4/5' };
     const slots = [];
     let pendingUploads = 0;
     let exporting = false;
@@ -709,6 +758,7 @@
         slot.art.removeAttribute('aria-controls');
         slot.art.removeAttribute('aria-expanded');
       }
+      slot.art.style.setProperty('--art-ratio', slot.crop.ratio);
       applyImageTransform(slot.image, slot.crop);
       showStatus();
     }
@@ -718,9 +768,20 @@
     }
 
     function updateCropPreview() {
+      cropRatio.value = draftCrop.ratio;
+      cropPreview.style.setProperty('--art-ratio', draftCrop.ratio);
       applyImageTransform(cropImage, draftCrop);
       zoom.value = Math.round(draftCrop.scale * 100);
       zoomValue.value = `${zoom.value}%`;
+      updatePositionSlider(moveX, moveXValue, draftCrop.x, '왼쪽', '오른쪽');
+      updatePositionSlider(moveY, moveYValue, draftCrop.y, '위쪽', '아래쪽');
+    }
+
+    function updatePositionSlider(slider, output, position, negative, positive) {
+      const percent = Math.round(position * 1000) / 10;
+      slider.value = String(percent);
+      output.value = percent ? `${percent < 0 ? negative : positive} ${Math.abs(percent)}%` : '가운데';
+      slider.setAttribute('aria-valuetext', output.value);
     }
 
     function openCrop(slot) {
@@ -772,6 +833,12 @@
       draftCrop.scale = Number(zoom.value) / 100;
       updateCropPreview();
     });
+    moveX.addEventListener('input', () => positionCrop(moveX.valueAsNumber / 100, draftCrop.y));
+    moveY.addEventListener('input', () => positionCrop(draftCrop.x, moveY.valueAsNumber / 100));
+    cropRatio.addEventListener('change', () => {
+      draftCrop.ratio = cropRatio.value;
+      updateCropPreview();
+    });
     document.querySelector('#reset-crop').addEventListener('click', () => {
       draftCrop = { ...defaultCrop };
       updateCropPreview();
@@ -792,7 +859,7 @@
         if (revision !== cropRevision) return;
         if (draftImage !== cropSlot.source) URL.revokeObjectURL(draftImage.src);
         draftImage = image;
-        draftCrop = { ...defaultCrop };
+        draftCrop = { ...defaultCrop, ratio: draftCrop.ratio };
         cropImage.src = url;
         updateCropPreview();
       } catch {
@@ -856,7 +923,7 @@
         if (cropSlot === slot) closeCrop();
         if (slot.source) URL.revokeObjectURL(slot.source.src);
         slot.source = image;
-        slot.crop = { ...defaultCrop };
+        slot.crop = { ...defaultCrop, ratio: slot.crop.ratio };
         slot.image.src = url;
         updateSlot(slot);
       } catch {
@@ -1030,7 +1097,7 @@
       const styles = getComputedStyle(sheet);
       const tokens = [
         'sheet-paper', 'sheet-ink', 'sheet-muted', 'sheet-accent',
-        'sheet-well', 'sheet-frame', 'sheet-overlay', 'serif', 'sans', 'stagger',
+        'sheet-well', 'sheet-frame', 'sheet-overlay', 'serif', 'sans', 'stagger', 'row-gap',
       ];
       const theme = Object.fromEntries(tokens.map(name => [name, styles.getPropertyValue(`--${name}`).trim()]));
       const borderTime = frameTime.valueAsNumber;
@@ -1044,11 +1111,26 @@
       const rows = Math.ceil(slots.length / columns);
       const margin = 37;
       const gap = 16;
+      const rowGap = parseFloat(theme['row-gap']);
       const gridTop = 128;
       const stagger = parseFloat(theme.stagger);
       const cardWidth = (width - 2 * margin - (columns - 1) * gap) / columns;
-      const artHeight = cardWidth * 5 / 4;
-      const height = Math.ceil(gridTop + rows * artHeight + (rows - 1) * gap + margin + stagger);
+      const boxes = [];
+      let rowTop = gridTop;
+      for (let row = 0; row < rows; row++) {
+        let rowHeight = 0;
+        const first = row * columns;
+        slots.slice(first, first + columns).forEach((slot, column) => {
+          const [ratioWidth, ratioHeight] = slot.crop.ratio.split('/').map(Number);
+          const artHeight = cardWidth * ratioHeight / ratioWidth;
+          const offset = ((first + column) % 2) * stagger;
+          const x = margin + column * (cardWidth + gap);
+          boxes.push({ x, y: rowTop + offset, artHeight });
+          rowHeight = Math.max(rowHeight, artHeight + offset);
+        });
+        rowTop += rowHeight + rowGap;
+      }
+      const height = Math.ceil(rowTop - rowGap + margin);
       canvas.width = background.width = targetWidth;
       canvas.height = background.height = Math.ceil(height * scale / 2) * 2;
       const output = canvas.getContext('2d', { alpha: false, willReadFrequently: format === 'gif' });
@@ -1069,8 +1151,7 @@
       ctx.fillText(pair.value.trim(), width / 2, 83, width - 2 * margin);
 
       const tiles = slots.map((slot, index) => {
-        const x = margin + (index % columns) * (cardWidth + gap);
-        const y = gridTop + Math.floor(index / columns) * (artHeight + gap) + (index % 2) * stagger;
+        const { x, y, artHeight } = boxes[index];
         const tile = document.createElement('canvas');
         tile.width = Math.ceil(cardWidth * scale);
         tile.height = Math.ceil(artHeight * scale);
@@ -1120,7 +1201,7 @@
           }
           tileCtx.fillText(creditText, cardWidth - 9, artHeight - 14.5, Math.min(cardWidth * .78, 180) - 10);
         }
-        return { tile, x, y, direction: index % 2 ? -1 : 1 };
+        return { tile, x, y, artHeight, direction: index % 2 ? -1 : 1 };
       });
 
       const completeTime = borderTime + (tiles.length - 1) * monthInterval + entranceTime;
@@ -1130,7 +1211,7 @@
         output.save();
         output.scale(scale, scale);
         drawFrame(output, width, canvas.height / scale, theme['sheet-frame'], clamp01(time / borderTime));
-        tiles.forEach(({ tile, x, y, direction }, index) => {
+        tiles.forEach(({ tile, x, y, artHeight, direction }, index) => {
           const progress = clamp01((time - borderTime - index * monthInterval) / entranceTime);
           if (!progress) return;
           const remaining = (1 - progress) ** 2;
