@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>일러스트 연말정산</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --desk: #efeeeb;
+      --paper: #fcfaf6;
+      --ink: #282427;
+      --muted: #6a6166;
+      --accent: #543b49;
+      --line: #d8d1cf;
+      --well: #eae6e4;
+      --card: #f8f4ef;
+      --sans: "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+      --serif: "Batang", "AppleMyungjo", "Noto Serif CJK KR", Georgia, serif;
+      --pad: 36px;
+      --gap: 16px;
+      --month-height: 31px;
+      --credit-height: 34px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--desk);
+      color: var(--ink);
+      font: 14px var(--sans);
+    }
+    button, input { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: wait; opacity: .65; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .workspace { width: min(1200px, calc(100% - 40px)); margin: 28px auto 40px; }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 12px;
+      min-height: 42px;
+    }
+    .status { margin: 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .save {
+      flex: none;
+      padding: 11px 17px;
+      border: 1px solid var(--accent);
+      border-radius: 5px;
+      background: var(--accent);
+      color: white;
+      font-weight: 700;
+    }
+    .save:hover:not(:disabled) { background: #3d2935; }
+    .sheet {
+      padding: 29px var(--pad) 36px;
+      border: 1px solid var(--line);
+      border-top: 4px solid var(--accent);
+      border-radius: 3px;
+      background: var(--paper);
+      box-shadow: 0 12px 30px #3425300a;
+    }
+    .sheet-heading {
+      display: grid;
+      justify-items: center;
+      grid-template-rows: 25px 49px 29px;
+      align-items: center;
+      row-gap: 3px;
+      margin: 0 0 24px;
+      min-width: 0;
+    }
+    h1 { margin: 0; font: 700 42px/1 var(--serif); color: var(--ink); }
+    .year, .pair {
+      padding: 2px 5px;
+      border: 1px solid transparent;
+      border-radius: 3px;
+      background: transparent;
+      text-align: center;
+    }
+    .year {
+      width: 82px;
+      color: var(--accent);
+      font: 700 17px/1.1 Georgia, serif;
+      letter-spacing: .18em;
+      font-variant-numeric: lining-nums;
+    }
+    .pair { width: min(470px, 100%); font-size: 15px; }
+    .year:hover, .pair:hover, .pair:placeholder-shown { border-color: var(--line); }
+    input::placeholder { color: var(--muted); opacity: 1; }
+    .months {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: var(--gap);
+    }
+    .month {
+      position: relative;
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: var(--card);
+    }
+    .month-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: var(--month-height);
+      padding: 0 9px;
+    }
+    .month-name { margin: 0; font-size: 12px; font-weight: 700; color: var(--accent); }
+    .remove {
+      display: grid;
+      place-items: center;
+      width: 29px;
+      height: 29px;
+      margin-right: -5px;
+      padding: 0 0 2px;
+      border: 0;
+      border-radius: 3px;
+      background: transparent;
+      color: var(--muted);
+      font: 21px/1 system-ui, sans-serif;
+    }
+    .remove[hidden], .art-image[hidden], .upload-prompt[hidden] { display: none; }
+    .remove:hover { background: var(--well); color: var(--ink); }
+    .art {
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: 100%;
+      aspect-ratio: 4 / 5;
+      padding: 0;
+      border: 0;
+      border-block: 1px solid var(--line);
+      background: var(--well);
+      overflow: hidden;
+    }
+    .art:focus-visible { outline-offset: -3px; z-index: 1; }
+    .art:hover, .art.is-dragging { background: #e2d9dd; }
+    .art.is-dragging { outline: 2px dashed var(--accent); outline-offset: -4px; }
+    .art-image {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+    }
+    .upload-prompt {
+      display: grid;
+      justify-items: center;
+      gap: 9px;
+      padding: 5px;
+      color: var(--muted);
+      font-size: 11px;
+      pointer-events: none;
+    }
+    .upload-icon {
+      position: relative;
+      width: 25px;
+      height: 25px;
+      border: 1px solid #a4989f;
+      border-radius: 50%;
+    }
+    .upload-icon::before, .upload-icon::after {
+      position: absolute;
+      inset: 50% auto auto 50%;
+      width: 9px;
+      height: 1px;
+      background: currentColor;
+      transform: translate(-50%, -50%);
+      content: "";
+    }
+    .upload-icon::after { transform: translate(-50%, -50%) rotate(90deg); }
+    .credit {
+      display: block;
+      width: 100%;
+      height: var(--credit-height);
+      padding: 0 8px;
+      border: 0;
+      border-radius: 0 0 4px 4px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11px;
+      text-align: center;
+    }
+    .credit:focus-visible { outline-offset: -3px; }
+    .credit:hover, .credit:focus { background: var(--paper); }
+
+    .crop-dialog {
+      width: min(420px, calc(100% - 24px));
+      max-height: calc(100% - 24px);
+      padding: 19px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--paper);
+      color: var(--ink);
+      box-shadow: 0 20px 70px #28242735;
+    }
+    .crop-dialog::backdrop { background: #28242778; }
+    .crop-heading { margin: 0 0 12px; font-size: 16px; }
+    .crop-preview {
+      position: relative;
+      width: min(100%, 260px, 48vh);
+      aspect-ratio: 4 / 5;
+      margin-inline: auto;
+      overflow: hidden;
+      background: var(--well);
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+    }
+    .crop-preview:active { cursor: grabbing; }
+    .crop-help { margin: 9px 0 13px; color: var(--muted); font-size: 12px; text-align: center; }
+    .zoom-row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) 4em;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+    }
+    .zoom-row input { width: 100%; margin: 0; accent-color: var(--accent); }
+    .zoom-row output { text-align: right; font-variant-numeric: tabular-nums; }
+    .crop-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 7px;
+      margin-top: 16px;
+    }
+    .crop-action {
+      padding: 8px 9px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: var(--paper);
+      font-size: 12px;
+    }
+    .crop-action:hover { background: var(--well); }
+    .crop-apply { padding: 8px 13px; font-size: 12px; }
+
+    @media (max-width: 930px) {
+      .months { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) {
+      :root { --pad: 14px; --gap: 11px; }
+      .workspace { width: calc(100% - 24px); margin-top: 13px; }
+      .sheet { padding-block: 19px 16px; }
+      .sheet-heading { margin-bottom: 17px; }
+      .months { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      h1 { font-size: 35px; }
+      .status { font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="workspace">
+    <div class="toolbar">
+      <p class="status" id="status" role="status">0 / 12장</p>
+      <button class="save" id="save" type="button">PNG 저장</button>
+    </div>
+    <section class="sheet" aria-labelledby="title">
+      <header class="sheet-heading">
+        <input class="year" id="year" aria-label="연도" inputmode="numeric" maxlength="4" autocomplete="off">
+        <h1 id="title">일러스트 연말정산</h1>
+        <input class="pair" id="pair" aria-label="페어명" placeholder="페어명 입력" maxlength="60" autocomplete="off">
+      </header>
+      <div class="months" id="months"></div>
+    </section>
+  </main>
+  <dialog class="crop-dialog" id="crop-dialog" aria-labelledby="crop-title">
+    <form method="dialog">
+      <h2 class="crop-heading" id="crop-title"></h2>
+      <div class="crop-preview" id="crop-preview" tabindex="0" role="group" aria-label="일러스트 위치" aria-describedby="crop-help">
+        <img class="art-image" id="crop-image" alt="" draggable="false">
+      </div>
+      <p class="crop-help" id="crop-help">드래그하거나 방향키로 위치를 조절하세요.</p>
+      <div class="zoom-row">
+        <label for="zoom">확대·축소</label>
+        <input id="zoom" type="range" min="50" max="400" step="1" value="100">
+        <output id="zoom-value" for="zoom">100%</output>
+      </div>
+      <div class="crop-actions">
+        <button class="crop-action" id="replace" type="button">이미지 교체</button>
+        <button class="crop-action" id="reset-crop" type="button">초기화</button>
+        <button class="crop-action" value="cancel">취소</button>
+        <button class="save crop-apply" value="apply">적용</button>
+      </div>
+    </form>
+  </dialog>
+  <template id="month-template">
+    <section class="month">
+      <div class="month-bar">
+        <h2 class="month-name"></h2>
+        <button class="remove" type="button" hidden>×</button>
+      </div>
+      <button class="art" type="button">
+        <img class="art-image" alt="" hidden>
+        <span class="upload-prompt" aria-hidden="true">
+          <span class="upload-icon"></span>
+          일러스트 추가
+        </span>
+      </button>
+      <input class="file" type="file" accept="image/*" hidden>
+      <input class="credit" type="text" placeholder="커미션주" maxlength="60" autocomplete="off">
+    </section>
+  </template>
+  <script>
+    const year = document.querySelector('#year');
+    const pair = document.querySelector('#pair');
+    const title = document.querySelector('#title');
+    const status = document.querySelector('#status');
+    const months = document.querySelector('#months');
+    const save = document.querySelector('#save');
+    const template = document.querySelector('#month-template');
+    const cropDialog = document.querySelector('#crop-dialog');
+    const cropPreview = document.querySelector('#crop-preview');
+    const cropImage = document.querySelector('#crop-image');
+    const zoom = document.querySelector('#zoom');
+    const zoomValue = document.querySelector('#zoom-value');
+    const currentYear = String(new Date().getFullYear());
+    const defaultCrop = { x: 0, y: 0, scale: 1 };
+    const slots = [];
+    let pendingUploads = 0;
+    let cropSlot;
+    let draftCrop;
+    let drag;
+
+    year.value = currentYear;
+    year.addEventListener('input', () => {
+      year.value = year.value.replace(/\D/g, '');
+      year.setCustomValidity(year.value.length === 4 ? '' : '연도를 네 자리로 입력해 주세요.');
+    });
+
+    function showStatus(message = '') {
+      const count = slots.filter(slot => slot.source).length;
+      status.textContent = message || `${count} / 12장`;
+    }
+
+    function updateSlot(slot) {
+      slot.image.hidden = !slot.source;
+      slot.prompt.hidden = Boolean(slot.source);
+      slot.remove.hidden = !slot.source;
+      slot.art.setAttribute('aria-label', `${slot.name} 일러스트 ${slot.source ? '편집' : '추가'}`);
+      applyImageTransform(slot.image, slot.crop);
+      showStatus();
+    }
+
+    function applyImageTransform(image, { x, y, scale }) {
+      image.style.transform = `translate(${x * 100}%, ${y * 100}%) scale(${scale})`;
+    }
+
+    function updateCropPreview() {
+      applyImageTransform(cropImage, draftCrop);
+      zoom.value = Math.round(draftCrop.scale * 100);
+      zoomValue.value = `${zoom.value}%`;
+    }
+
+    function openCrop(slot) {
+      cropSlot = slot;
+      draftCrop = { ...slot.crop };
+      cropImage.src = slot.source.src;
+      document.querySelector('#crop-title').textContent = `${slot.name} 일러스트 편집`;
+      cropDialog.returnValue = '';
+      updateCropPreview();
+      cropDialog.showModal();
+    }
+
+    function positionCrop(x, y) {
+      draftCrop.x = Math.min(.49, Math.max(-.49, x));
+      draftCrop.y = Math.min(.49, Math.max(-.49, y));
+      updateCropPreview();
+    }
+
+    cropPreview.addEventListener('pointerdown', event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      cropPreview.setPointerCapture(event.pointerId);
+      drag = { pointer: event.pointerId, x: event.clientX, y: event.clientY, imageX: draftCrop.x, imageY: draftCrop.y };
+    });
+    cropPreview.addEventListener('pointermove', event => {
+      if (drag?.pointer !== event.pointerId) return;
+      const { width, height } = cropPreview.getBoundingClientRect();
+      positionCrop(drag.imageX + (event.clientX - drag.x) / width, drag.imageY + (event.clientY - drag.y) / height);
+    });
+    cropPreview.addEventListener('lostpointercapture', () => { drag = null; });
+    cropPreview.addEventListener('keydown', event => {
+      const directions = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+      if (!Object.hasOwn(directions, event.key)) return;
+      event.preventDefault();
+      const [x, y] = directions[event.key];
+      const step = event.shiftKey ? .05 : .01;
+      positionCrop(draftCrop.x + x * step, draftCrop.y + y * step);
+    });
+    zoom.addEventListener('input', () => {
+      draftCrop.scale = Number(zoom.value) / 100;
+      updateCropPreview();
+    });
+    document.querySelector('#reset-crop').addEventListener('click', () => {
+      draftCrop = { ...defaultCrop };
+      updateCropPreview();
+    });
+    document.querySelector('#replace').addEventListener('click', () => cropSlot.file.click());
+    cropDialog.addEventListener('close', () => {
+      if (cropDialog.open) return;
+      if (cropDialog.returnValue === 'apply') {
+        cropSlot.crop = draftCrop;
+        updateSlot(cropSlot);
+      }
+      cropImage.removeAttribute('src');
+      cropSlot = null;
+      drag = null;
+    });
+
+    async function setImage(slot, file) {
+      if (!file) return;
+      const replacement = ++slot.revision;
+      const url = URL.createObjectURL(file);
+      const image = new Image();
+      pendingUploads++;
+      save.disabled = true;
+      try {
+        image.src = url;
+        await image.decode();
+        if (slot.revision !== replacement) return;
+        if (slot.source) URL.revokeObjectURL(slot.source.src);
+        slot.source = image;
+        slot.crop = { ...defaultCrop };
+        slot.image.src = url;
+        updateSlot(slot);
+        if (cropSlot === slot && cropDialog.open) {
+          draftCrop = { ...slot.crop };
+          cropImage.src = url;
+          updateCropPreview();
+        }
+      } catch {
+        if (slot.revision === replacement) {
+          if (cropSlot === slot && cropDialog.open) cropDialog.close();
+          showStatus(`${slot.name} 이미지를 열 수 없어요. 다른 이미지 파일을 선택해 주세요.`);
+        }
+      } finally {
+        if (slot.source !== image) URL.revokeObjectURL(url);
+        pendingUploads--;
+        save.disabled = pendingUploads > 0;
+      }
+    }
+
+    for (let month = 1; month <= 12; month++) {
+      const card = template.content.firstElementChild.cloneNode(true);
+      const slot = {
+        name: `${month}월`,
+        art: card.querySelector('.art'),
+        image: card.querySelector('.art-image'),
+        prompt: card.querySelector('.upload-prompt'),
+        remove: card.querySelector('.remove'),
+        credit: card.querySelector('.credit'),
+        file: card.querySelector('.file'),
+        source: null,
+        crop: { ...defaultCrop },
+        revision: 0,
+      };
+      card.querySelector('.month-name').textContent = slot.name;
+      slot.credit.setAttribute('aria-label', `${slot.name} 커미션주`);
+      slot.remove.setAttribute('aria-label', `${slot.name} 일러스트 삭제`);
+      slot.art.addEventListener('click', () => {
+        if (slot.source) openCrop(slot);
+        else slot.file.click();
+      });
+      slot.file.addEventListener('change', () => {
+        setImage(slot, slot.file.files[0]);
+        slot.file.value = '';
+      });
+      slot.remove.addEventListener('click', () => {
+        slot.revision++;
+        URL.revokeObjectURL(slot.source.src);
+        slot.source = null;
+        slot.image.removeAttribute('src');
+        updateSlot(slot);
+        slot.art.focus();
+      });
+      slot.art.addEventListener('dragover', event => {
+        if (!event.dataTransfer.types.includes('Files')) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'copy';
+        slot.art.classList.add('is-dragging');
+      });
+      slot.art.addEventListener('dragleave', () => slot.art.classList.remove('is-dragging'));
+      slot.art.addEventListener('drop', event => {
+        event.preventDefault();
+        slot.art.classList.remove('is-dragging');
+        setImage(slot, event.dataTransfer.files[0]);
+      });
+      slots.push(slot);
+      months.append(card);
+      updateSlot(slot);
+    }
+
+    function drawSheet() {
+      const styles = getComputedStyle(document.documentElement);
+      const theme = name => styles.getPropertyValue(`--${name}`).trim();
+      const canvas = document.createElement('canvas');
+      // The PNG keeps the six-column layout on every device.
+      const width = 1200;
+      const scale = 2.5;
+      const columns = 6;
+      const margin = 37;
+      const gap = 16;
+      const gridTop = 166;
+      const monthHeight = parseFloat(theme('month-height'));
+      const creditHeight = parseFloat(theme('credit-height'));
+      const cardWidth = (width - 2 * margin - (columns - 1) * gap) / columns;
+      const artHeight = (cardWidth - 2) * 5 / 4;
+      const cardHeight = 2 + monthHeight + artHeight + creditHeight;
+      const height = Math.ceil(gridTop + 2 * cardHeight + gap + margin);
+      canvas.width = width * scale;
+      canvas.height = Math.ceil(height * scale);
+      const ctx = canvas.getContext('2d', { alpha: false });
+      ctx.scale(scale, scale);
+      ctx.textBaseline = 'middle';
+
+      function label(value, x, y, font, color, maxWidth) {
+        if (!value) return;
+        ctx.font = font;
+        ctx.fillStyle = theme(color);
+        ctx.fillText(value, x, y, maxWidth);
+      }
+
+      ctx.fillStyle = theme('paper');
+      ctx.fillRect(0, 0, width, canvas.height / scale);
+      ctx.strokeStyle = theme('line');
+      ctx.strokeRect(.5, .5, width - 1, canvas.height / scale - 1);
+      ctx.fillStyle = theme('accent');
+      ctx.fillRect(0, 0, width, 4);
+
+      ctx.textAlign = 'center';
+      ctx.letterSpacing = '3px';
+      label(year.value, width / 2, 46, '700 17px Georgia, serif', 'accent', 100);
+      ctx.letterSpacing = '0px';
+      label(title.textContent, width / 2, 85, `700 42px ${theme('serif')}`, 'ink', width - 2 * margin);
+      label(pair.value.trim(), width / 2, 127, `15px ${theme('sans')}`, 'ink', width - 2 * margin);
+
+      slots.forEach((slot, index) => {
+        const x = margin + (index % columns) * (cardWidth + gap);
+        const y = gridTop + Math.floor(index / columns) * (cardHeight + gap);
+        const artY = y + 1 + monthHeight;
+        ctx.beginPath();
+        ctx.roundRect(x + .5, y + .5, cardWidth - 1, cardHeight - 1, 5);
+        ctx.fillStyle = theme('card');
+        ctx.fill();
+        ctx.stroke();
+
+        const artWidth = cardWidth - 2;
+        ctx.fillStyle = theme('line');
+        ctx.fillRect(x + 1, artY, artWidth, artHeight);
+        ctx.fillStyle = theme('well');
+        ctx.fillRect(x + 1, artY + 1, artWidth, artHeight - 2);
+        if (slot.source) {
+          const { naturalWidth, naturalHeight } = slot.source;
+          const frameHeight = artHeight - 2;
+          const { x: offsetX, y: offsetY, scale: zoomScale } = slot.crop;
+          const ratio = Math.min(artWidth / naturalWidth, frameHeight / naturalHeight) * zoomScale;
+          const imageWidth = naturalWidth * ratio;
+          const imageHeight = naturalHeight * ratio;
+          const imageX = x + 1 + (artWidth - imageWidth) / 2 + offsetX * artWidth;
+          const imageY = artY + 1 + (frameHeight - imageHeight) / 2 + offsetY * frameHeight;
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(x + 1, artY + 1, artWidth, frameHeight);
+          ctx.clip();
+          ctx.drawImage(slot.source, imageX, imageY, imageWidth, imageHeight);
+          ctx.restore();
+        }
+
+        ctx.textAlign = 'left';
+        label(slot.name, x + 10, y + 1 + monthHeight / 2, `700 12px ${theme('sans')}`, 'accent', cardWidth - 20);
+        ctx.textAlign = 'center';
+        label(slot.credit.value.trim(), x + cardWidth / 2, artY + artHeight + creditHeight / 2, `11px ${theme('sans')}`, 'muted', cardWidth - 16);
+      });
+
+      return canvas;
+    }
+
+    save.addEventListener('click', async () => {
+      if (!year.reportValidity()) return;
+      save.disabled = true;
+      try {
+        const canvas = drawSheet();
+        const png = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+        if (!png) throw new Error('PNG encoding failed');
+        const url = URL.createObjectURL(png);
+        const link = document.createElement('a');
+        const name = pair.value.trim().replace(/[<>:"/\\|?*\u0000-\u001f]+/g, '_');
+        link.href = url;
+        link.download = [year.value, name, '일러스트 연말정산'].filter(Boolean).join(' ') + '.png';
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30_000);
+        showStatus('PNG 다운로드를 시작했어요.');
+      } catch {
+        showStatus('PNG를 저장하지 못했어요. 다시 시도해 주세요.');
+      } finally {
+        save.disabled = pendingUploads > 0;
+      }
+    });
+  </script>
+</body>
+</html>
