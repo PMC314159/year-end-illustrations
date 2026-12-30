@@ -7,3 +7,10 @@ https://registry.npmjs.org/mediabunny/-/mediabunny-1.63.0.tgz
 gifenc 1.0.3 (MIT)
 https://www.npmjs.com/package/gifenc/v/1.0.3
 https://registry.npmjs.org/gifenc/-/gifenc-1.0.3.tgz
+
+h264.js is the unmodified WebAssembly browser build of h264-mp4-encoder 1.0.12 (MIT).
+https://registry.npmjs.org/h264-mp4-encoder/-/h264-mp4-encoder-1.0.12.tgz
+https://github.com/TrevorSundberg/h264-mp4-encoder/tree/6d177fd043157606224cef4702e134dd31f6adfa
+Its corresponding libmp4v2 (MPL-1.1) and minih264 (CC0) sources are available at:
+https://github.com/TrevorSundberg/libmp4v2/tree/d49b4466ed76fc23b59e31a5f7f10f34b30ad7c4
+https://github.com/TrevorSundberg/minih264/tree/25f441086ac8f2eef1c883476c095f9397843ac8

@@ -1458,7 +1458,6 @@
       const canvas = document.createElement('canvas');
       const background = document.createElement('canvas');
       const width = 1200;
-      const scale = targetWidth / width;
       const columns = Number(layout.value);
       const rows = Math.ceil(slots.length / columns);
       const margin = 37;
@@ -1471,9 +1470,18 @@
       const artHeight = cardWidth * ratioHeight / ratioWidth;
       const rowHeight = artHeight + stagger;
       const height = Math.ceil(gridTop + rows * rowHeight + (rows - 1) * rowGap + margin);
-      canvas.width = background.width = targetWidth;
-      canvas.height = background.height = Math.ceil(height * scale / 2) * 2;
-      const output = canvas.getContext('2d', { alpha: false, willReadFrequently: format === 'gif' });
+      const alignment = format === 'mp4' ? 16 : 2;
+      const maxSide = format === 'mp4' ? 2560 : format === 'gif' ? 1440 : Infinity;
+      const maxWidth = format === 'png' ? Math.sqrt(16_000_000 * width / height) : Infinity;
+      const pixelWidth = Math.floor(Math.min(targetWidth, maxWidth, maxSide * width / height) / alignment) * alignment;
+      const scale = pixelWidth / width;
+      canvas.width = background.width = pixelWidth;
+      canvas.height = background.height = Math.ceil(height * scale / alignment) * alignment;
+      const output = canvas.getContext('2d', {
+        alpha: false,
+        willReadFrequently: format === 'gif' || format === 'mp4',
+      });
+      output.imageSmoothingQuality = 'high';
       const ctx = background.getContext('2d', { alpha: false });
       ctx.scale(scale, scale);
       ctx.textBaseline = 'middle';
@@ -1498,6 +1506,7 @@
         tile.width = Math.ceil(cardWidth * scale);
         tile.height = Math.ceil(artHeight * scale);
         const tileCtx = tile.getContext('2d', { alpha: false });
+        tileCtx.imageSmoothingQuality = 'high';
         tileCtx.scale(tile.width / cardWidth, tile.height / artHeight);
         tileCtx.fillStyle = theme['sheet-well'];
         tileCtx.fillRect(0, 0, cardWidth, artHeight);
@@ -1590,24 +1599,27 @@
       previewScene = null;
     });
 
-    let encoders;
-    function loadEncoders() {
-      encoders ||= new Promise((resolve, reject) => {
+    const encoderLibraries = new Map();
+    function loadEncoderLibrary(path, name) {
+      if (encoderLibraries.has(name)) return encoderLibraries.get(name);
+      const load = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = './vendor/encoders.js';
-        script.onload = () => resolve(window.YearEndEncoders);
-        script.onerror = () => {
+        script.src = path;
+        const failed = () => {
           script.remove();
-          encoders = undefined;
+          encoderLibraries.delete(name);
           reject(new Error('저장 모듈을 불러오지 못했어요. 다시 시도해 주세요.'));
         };
+        script.onload = () => window[name] ? resolve(window[name]) : failed();
+        script.onerror = failed;
         document.head.append(script);
       });
-      return encoders;
+      encoderLibraries.set(name, load);
+      return load;
     }
 
     async function encodeGif(scene) {
-      const { GIFEncoder, quantize, applyPalette } = await loadEncoders();
+      const { GIFEncoder, quantize, applyPalette } = await loadEncoderLibrary('./vendor/encoders.js', 'YearEndEncoders');
       const gif = GIFEncoder();
       const { canvas, output, completeTime, duration, render } = scene;
       const step = .08;
@@ -1628,29 +1640,40 @@
       return new Blob([gif.bytes()], { type: 'image/gif' });
     }
 
-    async function encodeMp4(scene) {
-      const { Output, BufferTarget, Mp4OutputFormat, CanvasSource, canEncodeVideo } = await loadEncoders();
-      const { canvas, duration, completeTime, render } = scene;
-      const bitrate = 4_000_000;
-      const frameRate = 24;
-      if (!await canEncodeVideo('avc', { width: canvas.width, height: canvas.height, bitrate })) {
-        throw new Error('이 브라우저는 MP4 저장을 지원하지 않아요. Chrome이나 Edge에서 다시 열어 주세요.');
+    async function writeMp4Frames(scene, frameRate, addFrame) {
+      const frames = Math.ceil(scene.duration * frameRate);
+      const finalFrame = Math.ceil(scene.completeTime * frameRate);
+      for (let index = 0; index < frames; index++) {
+        const time = index / frameRate;
+        const changed = index <= finalFrame;
+        if (changed) scene.render(Math.min(time, scene.completeTime));
+        await addFrame(time, changed);
+        if (index % 8 === 0) {
+          showStatus(`MP4 만드는 중 · ${Math.round(100 * index / frames)}%`);
+          await new Promise(resolve => setTimeout(resolve, 0));
+        }
       }
+    }
+
+    async function encodeNativeMp4(scene, frameRate) {
+      const { Output, BufferTarget, Mp4OutputFormat, CanvasSource, canEncodeVideo } =
+        await loadEncoderLibrary('./vendor/encoders.js', 'YearEndEncoders');
+      const { canvas } = scene;
+      const config = {
+        codec: 'avc',
+        bitrate: Math.min(26_000_000, Math.max(12_000_000, canvas.width * canvas.height * 7)),
+        keyFrameInterval: 1,
+        latencyMode: 'quality',
+        hardwareAcceleration: 'prefer-software',
+      };
+      const { width, height } = canvas;
+      if (!await canEncodeVideo('avc', { width, height, frameRate, ...config })) return null;
       const output = new Output({ format: new Mp4OutputFormat(), target: new BufferTarget() });
-      const video = new CanvasSource(canvas, { codec: 'avc', bitrate });
+      const video = new CanvasSource(canvas, config);
       output.addVideoTrack(video, { frameRate });
       try {
         await output.start();
-        const frames = Math.ceil(duration * frameRate);
-        for (let index = 0; index < frames; index++) {
-          const time = index / frameRate;
-          if (time <= completeTime + 1 / frameRate) render(time);
-          await video.add(time, 1 / frameRate);
-          if (index % 8 === 0) {
-            showStatus(`MP4 만드는 중 · ${Math.round(100 * index / frames)}%`);
-            await new Promise(resolve => setTimeout(resolve, 0));
-          }
-        }
+        await writeMp4Frames(scene, frameRate, time => video.add(time, 1 / frameRate));
         video.close();
         await output.finalize();
         return new Blob([output.target.buffer], { type: 'video/mp4' });
@@ -1658,6 +1681,40 @@
         if (!['finalized', 'canceled'].includes(output.state)) await output.cancel().catch(() => {});
         throw error;
       }
+    }
+
+    async function encodeSoftwareMp4(scene, frameRate) {
+      const { createH264MP4Encoder } = await loadEncoderLibrary('./vendor/h264.js', 'HME');
+      const encoder = await createH264MP4Encoder();
+      const { width, height } = scene.canvas;
+      Object.assign(encoder, { width, height, frameRate, quantizationParameter: 17, speed: 6, groupOfPictures: frameRate });
+      let pixels;
+      try {
+        encoder.initialize();
+        await writeMp4Frames(scene, frameRate, (_, changed) => {
+          if (changed) pixels = scene.output.getImageData(0, 0, width, height).data;
+          encoder.addFrameRgba(new Uint8Array(pixels.buffer));
+        });
+        encoder.finalize();
+        const file = encoder.FS.readFile(encoder.outputFilename);
+        encoder.FS.unlink(encoder.outputFilename);
+        return new Blob([file], { type: 'video/mp4' });
+      } finally {
+        encoder.delete();
+      }
+    }
+
+    async function encodeMp4(scene) {
+      const frameRate = 30;
+      let native;
+      if ('VideoEncoder' in window) {
+        try {
+          native = await encodeNativeMp4(scene, frameRate);
+        } catch (error) {
+          console.warn('MP4 browser encoder failed; using the software encoder.', error);
+        }
+      }
+      return native?.size ? native : encodeSoftwareMp4(scene, frameRate);
     }
 
     function download(blob, filename) {
@@ -1681,7 +1738,7 @@
         const filename = [year.value, name || '연말정산'].filter(Boolean).join(' ') + '.' + format;
         showStatus(`${format.toUpperCase()} 준비 중…`);
         try {
-          const widths = { png: 3000, gif: 720, mp4: 1440 };
+          const widths = { png: 4800, gif: 960, mp4: 1920 };
           const scene = createScene(widths[format], format);
           let blob;
           if (format === 'png') {
