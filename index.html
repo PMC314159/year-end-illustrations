@@ -3,23 +3,44 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>일러스트 연말정산</title>
+  <title>연말정산</title>
   <style>
     :root {
       color-scheme: light;
       --desk: #efeeeb;
-      --paper: #fcfaf6;
+      --paper: #fff;
       --ink: #282427;
       --muted: #6a6166;
       --accent: #543b49;
       --line: #d8d1cf;
       --well: #eae6e4;
+      --well-hover: #e2d9dd;
+      --field: #fff;
+      --frame-ink: #30282d;
+      --button: #543b49;
+      --button-hover: #3d2935;
+      --button-ink: #fff;
       --sans: "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
       --serif: "Batang", "AppleMyungjo", "Noto Serif CJK KR", Georgia, serif;
       --pad: 36px;
       --gap: 16px;
-      --credit-height: 27px;
       --stagger: 10px;
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --desk: #1a171b;
+      --paper: #242026;
+      --ink: #f6eff5;
+      --muted: #d2c4d0;
+      --accent: #e0c1d8;
+      --line: #544a56;
+      --well: #373038;
+      --well-hover: #443746;
+      --field: #2e2830;
+      --frame-ink: #e7d2e1;
+      --button: #e0c1d8;
+      --button-hover: #efd5e8;
+      --button-ink: #2c1d29;
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -36,7 +57,7 @@
     .workspace { width: min(1200px, calc(100% - 40px)); margin: 28px auto 40px; }
     .editor {
       display: grid;
-      grid-template-columns: 1fr .7fr 1.65fr;
+      grid-template-columns: 1fr 1.1fr 1.55fr;
       align-items: start;
       gap: 8px;
       margin-bottom: 8px;
@@ -62,11 +83,14 @@
       padding: 6px 8px;
       border: 1px solid var(--line);
       border-radius: 4px;
-      background: white;
+      background: var(--field);
       color: var(--ink);
     }
     .year-field { width: 70px; flex: none; }
     .pair-field, .layout-field { flex: 1; }
+    .layout-field { flex-basis: 120px; }
+    .theme-field { flex: 1 0 100px; }
+    .format-fields { flex-wrap: wrap; }
     .status { margin: 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
     .workspace > .status { margin: 0 0 9px; }
     .toolbar-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px 10px; }
@@ -74,13 +98,13 @@
     .save {
       flex: none;
       padding: 11px 17px;
-      border: 1px solid var(--accent);
+      border: 1px solid var(--button);
       border-radius: 5px;
-      background: var(--accent);
-      color: white;
+      background: var(--button);
+      color: var(--button-ink);
       font-weight: 700;
     }
-    .save:hover:not(:disabled) { background: #3d2935; }
+    .save:hover:not(:disabled) { background: var(--button-hover); }
     .sheet-scroll { overflow-x: auto; box-shadow: 0 12px 30px #3425300a; }
     .sheet {
       --columns: 6;
@@ -95,20 +119,27 @@
     .sheet-heading {
       display: grid;
       justify-items: center;
-      grid-template-rows: 25px 49px 29px;
+      grid-template-rows: 25px 43px;
       align-items: center;
       row-gap: 3px;
       margin: 0 0 24px;
       min-width: 0;
     }
-    h1 { margin: 0; font: 700 42px/1 var(--serif); color: var(--ink); }
     .year {
       color: var(--accent);
       font: 700 17px/1.1 Georgia, serif;
       letter-spacing: .18em;
       font-variant-numeric: lining-nums;
     }
-    .pair { max-width: 100%; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pair {
+      max-width: 100%;
+      margin: 0;
+      overflow: hidden;
+      color: var(--ink);
+      font: 700 36px/1.12 var(--serif);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
     input::placeholder { color: var(--muted); opacity: 1; }
     .months {
       display: grid;
@@ -135,12 +166,12 @@
     .month.has-image .month-bar::before {
       position: absolute;
       inset: 0 auto auto 0;
-      width: 66px;
-      height: 39px;
-      background: radial-gradient(ellipse 66px 39px at 0 0, #18111b91, #18111b38 53%, transparent);
+      width: 53px;
+      height: 31px;
+      background: radial-gradient(ellipse 53px 31px at 0 0, #18111b43, #18111b13 53%, transparent);
       content: "";
     }
-    .month.has-image .month-name { color: white; text-shadow: 0 1px 3px #18111bbb; }
+    .month.has-image .month-name { color: white; text-shadow: 0 1px 2px #18111b88; }
     .remove {
       display: grid;
       place-items: center;
@@ -169,7 +200,7 @@
       overflow: hidden;
     }
     .art:focus-visible { outline-offset: -3px; z-index: 1; }
-    .art:hover, .art.is-dragging { background: #e2d9dd; }
+    .art:hover, .art.is-dragging { background: var(--well-hover); }
     .art.is-dragging { outline: 2px dashed var(--accent); outline-offset: -4px; }
     .art-image {
       position: absolute;
@@ -206,19 +237,28 @@
     }
     .upload-icon::after { transform: translate(-50%, -50%) rotate(90deg); }
     .credit {
-      display: block;
-      width: 100%;
-      height: var(--credit-height);
-      padding: 0 8px;
+      position: absolute;
+      right: 4px;
+      bottom: 3px;
+      z-index: 2;
+      width: min(78%, 180px);
+      height: 23px;
+      padding: 0 5px;
       border: 0;
       border-radius: 3px;
       background: transparent;
       color: var(--muted);
       font-size: 11px;
-      text-align: center;
+      text-align: right;
+      text-overflow: ellipsis;
     }
     .credit:focus-visible { outline-offset: -3px; }
-    .credit:hover, .credit:focus { background: #efebe7; }
+    .credit:hover, .credit:focus { background: var(--field); }
+    .has-image .credit:not(:focus, :hover) {
+      color: white;
+      text-shadow: 0 1px 3px #18111bba, 0 0 2px #18111b98;
+    }
+    .has-image .credit:not(:focus, :hover)::placeholder { color: #fff; }
 
     .crop-dialog {
       width: min(420px, calc(100% - 24px));
@@ -283,7 +323,7 @@
       .workspace { width: calc(100% - 24px); margin-top: 13px; }
       .sheet { padding-block: 22px calc(19px + var(--stagger)); }
       .sheet-heading { margin-bottom: 17px; }
-      h1 { font-size: 35px; }
+      .pair { font-size: 31px; }
       .status { font-size: 12px; }
       .fields { flex-wrap: wrap; }
     }
@@ -300,13 +340,20 @@
         </div>
       </details>
       <details open>
-        <summary>배치</summary>
-        <div class="fields">
+        <summary>배치·색상</summary>
+        <div class="fields format-fields">
           <label class="layout-field">
             월별 칸 배치
             <select id="layout">
               <option value="6">가로 6칸 × 세로 2줄</option>
               <option value="4">가로 4칸 × 세로 3줄</option>
+            </select>
+          </label>
+          <label class="theme-field">
+            색상 모드
+            <select id="theme">
+              <option value="light">화이트 모드</option>
+              <option value="dark">다크 모드</option>
             </select>
           </label>
         </div>
@@ -322,13 +369,12 @@
       </details>
     </div>
     <p class="status" id="status" role="status">0 / 12장</p>
-    <div class="sheet-scroll" tabindex="0" role="region" aria-label="일러스트 연말정산 편집판">
-      <section class="sheet" id="sheet" aria-labelledby="title" data-layout="6">
+    <div class="sheet-scroll" tabindex="0" role="region" aria-label="연말정산 편집판">
+      <section class="sheet" id="sheet" data-layout="6">
         <canvas class="frame" id="frame" aria-hidden="true"></canvas>
         <header class="sheet-heading">
           <span class="year" id="sheet-year"></span>
-          <h1 id="title">일러스트 연말정산</h1>
-          <span class="pair" id="sheet-pair"></span>
+          <h1 class="pair" id="sheet-pair"></h1>
         </header>
         <div class="months" id="months"></div>
       </section>
@@ -385,10 +431,10 @@
     const year = document.querySelector('#year');
     const pair = document.querySelector('#pair');
     const layout = document.querySelector('#layout');
+    const themeSelect = document.querySelector('#theme');
     const sheet = document.querySelector('#sheet');
     const sheetYear = document.querySelector('#sheet-year');
     const sheetPair = document.querySelector('#sheet-pair');
-    const title = document.querySelector('#title');
     const status = document.querySelector('#status');
     const months = document.querySelector('#months');
     const toolbarButtons = document.querySelectorAll('.toolbar-actions button');
@@ -424,6 +470,23 @@
     });
     pair.addEventListener('input', () => { sheetPair.textContent = pair.value.trim(); });
     layout.addEventListener('change', () => { sheet.dataset.layout = layout.value; });
+
+    const themeKey = 'year-end-illustrations-theme';
+    try {
+      if (localStorage.getItem(themeKey) === 'dark') themeSelect.value = 'dark';
+    } catch {
+      // The page remains usable when browser storage is unavailable.
+    }
+    document.documentElement.dataset.theme = themeSelect.value;
+    themeSelect.addEventListener('change', () => {
+      document.documentElement.dataset.theme = themeSelect.value;
+      paintEditorFrame();
+      try {
+        localStorage.setItem(themeKey, themeSelect.value);
+      } catch {
+        // The current selection still applies without browser storage.
+      }
+    });
 
     function validateYear() {
       if (year.validity.valid) return true;
@@ -634,12 +697,12 @@
       updateSlot(slot);
     }
 
-    const borderTime = 1.2;
-    const monthInterval = .36;
-    const entranceTime = .42;
+    const borderTime = 2.45;
+    const monthInterval = .43;
+    const entranceTime = .86;
     const clamp01 = value => Math.min(1, Math.max(0, value));
 
-    function drawFrame(ctx, width, height, progress = 1) {
+    function drawFrame(ctx, width, height, ink, progress = 1) {
       const narrow = width < 560;
       const outer = narrow ? 5 : 11;
       const inner = narrow ? 11 : 21;
@@ -670,7 +733,7 @@
       let remaining = lengths.reduce((sum, value) => sum + value, 0) * clamp01(progress / .88);
       ctx.save();
       ctx.lineWidth = narrow ? .65 : .85;
-      ctx.strokeStyle = '#30282d';
+      ctx.strokeStyle = ink;
       ctx.fillStyle = ctx.strokeStyle;
       ctx.lineCap = 'round';
       paths.forEach((path, index) => {
@@ -724,20 +787,23 @@
       ctx.restore();
     }
 
-    new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect;
+    function paintEditorFrame() {
+      const { width, height } = frame.getBoundingClientRect();
       if (!width || !height) return;
       const scale = window.devicePixelRatio || 1;
       frame.width = Math.round(width * scale);
       frame.height = Math.round(height * scale);
       const ctx = frame.getContext('2d');
       ctx.scale(scale, scale);
-      drawFrame(ctx, width, height);
-    }).observe(frame);
+      const ink = getComputedStyle(document.documentElement).getPropertyValue('--frame-ink').trim();
+      drawFrame(ctx, width, height, ink);
+    }
+    new ResizeObserver(paintEditorFrame).observe(frame);
 
     function createScene(targetWidth, format) {
       const styles = getComputedStyle(document.documentElement);
-      const theme = name => styles.getPropertyValue(`--${name}`).trim();
+      const tokens = ['paper', 'ink', 'muted', 'accent', 'well', 'frame-ink', 'serif', 'sans', 'stagger'];
+      const theme = Object.fromEntries(tokens.map(name => [name, styles.getPropertyValue(`--${name}`).trim()]));
       const canvas = document.createElement('canvas');
       const background = document.createElement('canvas');
       const width = 1200;
@@ -746,52 +812,43 @@
       const rows = Math.ceil(slots.length / columns);
       const margin = 37;
       const gap = 16;
-      const gridTop = 166;
-      const creditHeight = parseFloat(theme('credit-height'));
-      const stagger = parseFloat(theme('stagger'));
+      const gridTop = 128;
+      const stagger = parseFloat(theme.stagger);
       const cardWidth = (width - 2 * margin - (columns - 1) * gap) / columns;
       const artHeight = cardWidth * 5 / 4;
-      const cardHeight = artHeight + creditHeight;
-      const height = Math.ceil(gridTop + rows * cardHeight + (rows - 1) * gap + margin + stagger);
+      const height = Math.ceil(gridTop + rows * artHeight + (rows - 1) * gap + margin + stagger);
       canvas.width = background.width = targetWidth;
       canvas.height = background.height = Math.ceil(height * scale / 2) * 2;
       const output = canvas.getContext('2d', { alpha: false, willReadFrequently: format === 'gif' });
       const ctx = background.getContext('2d', { alpha: false });
-      const images = [];
       ctx.scale(scale, scale);
       ctx.textBaseline = 'middle';
 
-      function label(value, x, y, font, color, maxWidth) {
-        if (!value) return;
-        ctx.font = font;
-        ctx.fillStyle = theme(color);
-        ctx.fillText(value, x, y, maxWidth);
-      }
-
-      ctx.fillStyle = theme('paper');
+      ctx.fillStyle = theme.paper;
       ctx.fillRect(0, 0, width, canvas.height / scale);
-
       ctx.textAlign = 'center';
       ctx.letterSpacing = '3px';
-      label(year.value, width / 2, 46, '700 17px Georgia, serif', 'accent', 100);
+      ctx.font = '700 17px Georgia, serif';
+      ctx.fillStyle = theme.accent;
+      ctx.fillText(year.value, width / 2, 46, 100);
       ctx.letterSpacing = '0px';
-      label(title.textContent, width / 2, 85, `700 42px ${theme('serif')}`, 'ink', width - 2 * margin);
-      label(pair.value.trim(), width / 2, 127, `15px ${theme('sans')}`, 'ink', width - 2 * margin);
+      ctx.font = `700 36px ${theme.serif}`;
+      ctx.fillStyle = theme.ink;
+      ctx.fillText(pair.value.trim(), width / 2, 83, width - 2 * margin);
 
-      slots.forEach((slot, index) => {
+      const tiles = slots.map((slot, index) => {
         const x = margin + (index % columns) * (cardWidth + gap);
-        const artY = gridTop + Math.floor(index / columns) * (cardHeight + gap) + (index % 2) * stagger;
-        ctx.fillStyle = theme('well');
-        ctx.fillRect(x, artY, cardWidth, artHeight);
+        const y = gridTop + Math.floor(index / columns) * (artHeight + gap) + (index % 2) * stagger;
+        const tile = document.createElement('canvas');
+        tile.width = Math.ceil(cardWidth * scale);
+        tile.height = Math.ceil(artHeight * scale);
+        const tileCtx = tile.getContext('2d', { alpha: false });
+        tileCtx.scale(tile.width / cardWidth, tile.height / artHeight);
+        tileCtx.fillStyle = theme.well;
+        tileCtx.fillRect(0, 0, cardWidth, artHeight);
+
         const creditText = slot.credit.value.trim();
-        const creditY = artY + artHeight + creditHeight / 2;
-        const creditFont = `11px ${theme('sans')}`;
-        if (!slot.source) {
-          ctx.textAlign = 'left';
-          label(slot.name, x + 9, artY + 14.5, `700 12px ${theme('sans')}`, 'accent', cardWidth - 18);
-          ctx.textAlign = 'center';
-          label(creditText, x + cardWidth / 2, creditY, creditFont, 'muted', cardWidth - 16);
-        } else {
+        if (slot.source) {
           const { source } = slot;
           const { naturalWidth, naturalHeight } = source;
           const { x: offsetX, y: offsetY, scale: zoomScale } = slot.crop;
@@ -800,74 +857,53 @@
           const imageHeight = naturalHeight * ratio;
           const imageX = (cardWidth - imageWidth) / 2 + offsetX * cardWidth;
           const imageY = (artHeight - imageHeight) / 2 + offsetY * artHeight;
-          const artwork = document.createElement('canvas');
-          artwork.width = Math.ceil(cardWidth * scale);
-          artwork.height = Math.ceil(artHeight * scale);
-          const artCtx = artwork.getContext('2d');
-          artCtx.scale(artwork.width / cardWidth, artwork.height / artHeight);
-          artCtx.drawImage(source, imageX, imageY, imageWidth, imageHeight);
-          images.push({ artwork, x, artY, creditText, creditY, name: slot.name, direction: index % 2 ? -1 : 1 });
+          tileCtx.drawImage(source, imageX, imageY, imageWidth, imageHeight);
+          tileCtx.save();
+          tileCtx.scale(53, 31);
+          const shadow = tileCtx.createRadialGradient(0, 0, 0, 0, 0, 1);
+          shadow.addColorStop(0, '#18111b43');
+          shadow.addColorStop(.53, '#18111b13');
+          shadow.addColorStop(1, '#18111b00');
+          tileCtx.fillStyle = shadow;
+          tileCtx.fillRect(0, 0, 1, 1);
+          tileCtx.restore();
         }
+
+        tileCtx.font = `700 12px ${theme.sans}`;
+        tileCtx.textBaseline = 'middle';
+        tileCtx.fillStyle = slot.source ? '#fff' : theme.accent;
+        if (slot.source) {
+          tileCtx.shadowColor = '#18111b88';
+          tileCtx.shadowOffsetY = scale;
+          tileCtx.shadowBlur = 2 * scale;
+        }
+        tileCtx.fillText(slot.name, 9, 14.5, cardWidth - 18);
+        if (creditText) {
+          tileCtx.font = `11px ${theme.sans}`;
+          tileCtx.textAlign = 'right';
+          tileCtx.fillStyle = slot.source ? '#fff' : theme.muted;
+          if (slot.source) {
+            tileCtx.shadowColor = '#18111bba';
+            tileCtx.shadowBlur = 3 * scale;
+          }
+          tileCtx.fillText(creditText, cardWidth - 9, artHeight - 14.5, Math.min(cardWidth * .78, 180) - 10);
+        }
+        return { tile, x, y, direction: index % 2 ? -1 : 1 };
       });
 
-      const completeTime = borderTime + Math.max(0, images.length - 1) * monthInterval + (images.length ? entranceTime : 0);
+      const completeTime = borderTime + (tiles.length - 1) * monthInterval + entranceTime;
       const duration = completeTime + 1.4;
-
-      function drawMonthLabel(name, x, y, opacity) {
-        if (opacity > 0) {
-          output.save();
-          output.translate(x, y);
-          output.scale(66, 39);
-          output.globalAlpha = opacity;
-          const shadow = output.createRadialGradient(0, 0, 0, 0, 0, 1);
-          shadow.addColorStop(0, '#18111b91');
-          shadow.addColorStop(.53, '#18111b38');
-          shadow.addColorStop(1, '#18111b00');
-          output.fillStyle = shadow;
-          output.fillRect(0, 0, 1, 1);
-          output.restore();
-        }
-        output.save();
-        output.font = `700 12px ${theme('sans')}`;
-        output.textAlign = 'left';
-        output.fillStyle = opacity > .45 ? '#fff' : theme('accent');
-        if (opacity > .45) {
-          output.shadowColor = '#18111bbb';
-          output.shadowOffsetY = scale;
-          output.shadowBlur = 3 * scale;
-        }
-        output.fillText(name, x + 9, y + 14.5, cardWidth - 18);
-        output.restore();
-      }
-
       function render(time = completeTime) {
         output.drawImage(background, 0, 0);
         output.save();
         output.scale(scale, scale);
-        drawFrame(output, width, canvas.height / scale, clamp01(time / borderTime));
-        output.font = `11px ${theme('sans')}`;
-        output.textAlign = 'center';
-        output.textBaseline = 'middle';
-        output.fillStyle = theme('muted');
-        images.forEach(({ artwork, x, artY, creditText, creditY, name, direction }, index) => {
+        drawFrame(output, width, canvas.height / scale, theme['frame-ink'], clamp01(time / borderTime));
+        tiles.forEach(({ tile, x, y, direction }, index) => {
           const progress = clamp01((time - borderTime - index * monthInterval) / entranceTime);
-          const remaining = (1 - progress) ** 3;
-          const opacity = 1 - remaining;
-          if (progress) {
-            output.save();
-            output.globalAlpha = opacity;
-            output.beginPath();
-            output.rect(x, artY, cardWidth, artHeight);
-            output.clip();
-            output.drawImage(artwork, x, artY + direction * remaining * artHeight, cardWidth, artHeight);
-            output.restore();
-            if (creditText) {
-              output.globalAlpha = opacity;
-              output.fillText(creditText, x + cardWidth / 2, creditY, cardWidth - 16);
-              output.globalAlpha = 1;
-            }
-          }
-          drawMonthLabel(name, x, artY, opacity);
+          if (!progress) return;
+          const remaining = (1 - progress) ** 2;
+          output.globalAlpha = 1 - remaining;
+          output.drawImage(tile, x, y + direction * remaining * 25, cardWidth, artHeight);
         });
         output.restore();
       }
@@ -990,7 +1026,7 @@
         updateToolbar();
         const format = button.dataset.export;
         const name = pair.value.trim().replace(/[<>:"/\\|?*\u0000-\u001f]+/g, '_');
-        const filename = [year.value, name, '일러스트 연말정산'].filter(Boolean).join(' ') + '.' + format;
+        const filename = [year.value, name || '연말정산'].filter(Boolean).join(' ') + '.' + format;
         showStatus(`${format.toUpperCase()} 준비 중…`);
         try {
           const widths = { png: 3000, gif: 720, mp4: 1440 };
