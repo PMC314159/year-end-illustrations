@@ -563,7 +563,7 @@
             <button class="crop-action" id="replace" type="button">이미지 교체</button>
             <button class="crop-action" id="reset-crop" type="button">초기화</button>
             <button class="crop-action" id="cancel-crop" type="button">취소</button>
-            <button class="save crop-apply" id="apply-crop" type="button">적용</button>
+            <button class="save crop-apply" id="close-crop" type="button">닫기</button>
           </div>
           <p class="status" id="crop-status" role="status" hidden></p>
         </div>
@@ -632,7 +632,7 @@
     const cropImage = document.querySelector('#crop-image');
     const cropFile = document.querySelector('#crop-file');
     const cropStatus = document.querySelector('#crop-status');
-    const applyCrop = document.querySelector('#apply-crop');
+    const closeCropButton = document.querySelector('#close-crop');
     const zoom = document.querySelector('#zoom');
     const zoomValue = document.querySelector('#zoom-value');
     const moveX = document.querySelector('#move-x');
@@ -940,20 +940,27 @@
       toolbarButtons.forEach(button => { button.disabled = exporting || loadingPairFont || pendingUploads > 0; });
     }
 
+    function currentArtwork(slot) {
+      return slot === cropSlot ? { source: draftImage, crop: draftCrop } : slot;
+    }
+
     function updateSlot(slot) {
-      slot.art.closest('.month').classList.toggle('has-image', Boolean(slot.source));
-      slot.image.hidden = !slot.source;
-      slot.prompt.hidden = Boolean(slot.source);
-      slot.remove.hidden = !slot.source;
-      slot.art.setAttribute('aria-label', `${slot.name} 일러스트 ${slot.source ? '편집' : '추가'}`);
-      if (slot.source) {
+      const { source, crop } = currentArtwork(slot);
+      slot.art.closest('.month').classList.toggle('has-image', Boolean(source));
+      slot.image.hidden = !source;
+      slot.prompt.hidden = Boolean(source);
+      slot.remove.hidden = !source;
+      slot.art.setAttribute('aria-label', `${slot.name} 일러스트 ${source ? '편집' : '추가'}`);
+      if (source) {
+        if (slot.image.getAttribute('src') !== source.src) slot.image.src = source.src;
         slot.art.setAttribute('aria-controls', cropEditor.id);
         slot.art.setAttribute('aria-expanded', String(slot === cropSlot && cropEditor.open));
       } else {
+        slot.image.removeAttribute('src');
         slot.art.removeAttribute('aria-controls');
         slot.art.removeAttribute('aria-expanded');
       }
-      applyImageTransform(slot.image, slot.crop);
+      applyImageTransform(slot.image, crop);
       showStatus();
     }
 
@@ -963,6 +970,7 @@
 
     function updateCropPreview() {
       applyImageTransform(cropImage, draftCrop);
+      applyImageTransform(cropSlot.image, draftCrop);
       zoom.value = Math.round(draftCrop.scale * 100);
       zoomValue.value = `${zoom.value}%`;
       updatePositionSlider(moveX, moveXValue, draftCrop.x, '왼쪽', '오른쪽');
@@ -984,7 +992,7 @@
         draftImage = slot.source;
         cropImage.src = slot.source.src;
         cropStatus.hidden = true;
-        applyCrop.disabled = false;
+        closeCropButton.disabled = false;
         document.querySelector('#crop-title').textContent = `${slot.name} 일러스트 편집`;
       }
       cropEditor.hidden = false;
@@ -1039,7 +1047,9 @@
       const revision = ++cropRevision;
       const url = URL.createObjectURL(file);
       const image = new Image();
-      applyCrop.disabled = true;
+      pendingUploads++;
+      updateToolbar();
+      closeCropButton.disabled = true;
       cropStatus.hidden = true;
       try {
         image.src = url;
@@ -1049,6 +1059,7 @@
         draftImage = image;
         draftCrop = { ...defaultCrop };
         cropImage.src = url;
+        updateSlot(cropSlot);
         updateCropPreview();
       } catch {
         if (revision === cropRevision) {
@@ -1057,23 +1068,23 @@
         }
       } finally {
         if (draftImage !== image) URL.revokeObjectURL(url);
-        if (revision === cropRevision) applyCrop.disabled = false;
+        if (revision === cropRevision) closeCropButton.disabled = false;
+        pendingUploads--;
+        updateToolbar();
       }
     });
-    function closeCrop(apply = false, restoreFocus = false) {
+    function closeCrop(keepChanges = true, restoreFocus = false) {
       if (!cropSlot) return;
       const slot = cropSlot;
       cropRevision++;
       cropEditor.open = false;
       cropEditor.hidden = true;
-      if (apply) {
+      if (keepChanges) {
         if (draftImage !== slot.source) {
           URL.revokeObjectURL(slot.source.src);
           slot.source = draftImage;
-          slot.image.src = draftImage.src;
         }
         slot.crop = draftCrop;
-        updateSlot(slot);
       } else if (draftImage !== slot.source) {
         URL.revokeObjectURL(draftImage.src);
       }
@@ -1083,9 +1094,10 @@
       cropSlot = null;
       draftImage = null;
       drag = null;
+      updateSlot(slot);
       if (restoreFocus) slot.art.focus();
     }
-    applyCrop.addEventListener('click', () => closeCrop(true, true));
+    closeCropButton.addEventListener('click', () => closeCrop(true, true));
     document.querySelector('#cancel-crop').addEventListener('click', () => closeCrop(false, true));
     cropEditor.addEventListener('toggle', () => {
       if (!cropSlot) return;
@@ -1108,11 +1120,10 @@
         image.src = url;
         await image.decode();
         if (slot.revision !== replacement) return;
-        if (cropSlot === slot) closeCrop();
+        if (cropSlot === slot) closeCrop(false);
         if (slot.source) URL.revokeObjectURL(slot.source.src);
         slot.source = image;
         slot.crop = { ...defaultCrop };
-        slot.image.src = url;
         updateSlot(slot);
       } catch {
         if (slot.revision === replacement) {
@@ -1152,12 +1163,11 @@
         slot.file.value = '';
       });
       slot.remove.addEventListener('click', () => {
-        if (cropSlot === slot) closeCrop();
+        if (cropSlot === slot) closeCrop(false);
         slot.revision++;
         slot.art.disabled = false;
         URL.revokeObjectURL(slot.source.src);
         slot.source = null;
-        slot.image.removeAttribute('src');
         updateSlot(slot);
         slot.art.focus();
       });
@@ -1442,6 +1452,7 @@
       ctx.fillText(pair.value.trim(), width / 2, 83, width - 2 * margin);
 
       const tiles = slots.map((slot, index) => {
+        const { source, crop } = currentArtwork(slot);
         const x = margin + (index % columns) * (cardWidth + gap);
         const y = gridTop + Math.floor(index / columns) * (rowHeight + rowGap) + (index % 2) * stagger;
         const tile = document.createElement('canvas');
@@ -1453,10 +1464,9 @@
         tileCtx.fillRect(0, 0, cardWidth, artHeight);
 
         const creditText = slot.credit.value.trim();
-        if (slot.source) {
-          const { source } = slot;
+        if (source) {
           const { naturalWidth, naturalHeight } = source;
-          const { x: offsetX, y: offsetY, scale: zoomScale } = slot.crop;
+          const { x: offsetX, y: offsetY, scale: zoomScale } = crop;
           const ratio = Math.min(cardWidth / naturalWidth, artHeight / naturalHeight) * zoomScale;
           const imageWidth = naturalWidth * ratio;
           const imageHeight = naturalHeight * ratio;
@@ -1476,8 +1486,8 @@
 
         tileCtx.font = `700 12px ${theme.sans}`;
         tileCtx.textBaseline = 'middle';
-        tileCtx.fillStyle = slot.source ? theme['sheet-overlay'] : theme['sheet-accent'];
-        if (slot.source) {
+        tileCtx.fillStyle = source ? theme['sheet-overlay'] : theme['sheet-accent'];
+        if (source) {
           tileCtx.shadowColor = '#18111b88';
           tileCtx.shadowOffsetY = scale;
           tileCtx.shadowBlur = 2 * scale;
@@ -1486,8 +1496,8 @@
         if (creditText) {
           tileCtx.font = `11px ${theme.sans}`;
           tileCtx.textAlign = 'right';
-          tileCtx.fillStyle = slot.source ? theme['sheet-overlay'] : theme['sheet-muted'];
-          if (slot.source) {
+          tileCtx.fillStyle = source ? theme['sheet-overlay'] : theme['sheet-muted'];
+          if (source) {
             tileCtx.shadowColor = '#18111bba';
             tileCtx.shadowBlur = 3 * scale;
           }
