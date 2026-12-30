@@ -957,9 +957,14 @@
       return slot === cropSlot ? { source: draftImage, crop: draftCrop, credit: draftCredit } : slot;
     }
 
+    function formatCredit(credit) {
+      const name = credit.trim().replace(/^(?:©\s*)+/, '');
+      return name ? `© ${name}` : '';
+    }
+
     function updateCredit(slot) {
       const { source, credit } = currentArtwork(slot);
-      const text = source ? credit.trim() : '';
+      const text = source ? formatCredit(credit) : '';
       slot.creditLabel.textContent = text;
       slot.creditLabel.hidden = !text;
       if (slot === cropSlot) {
@@ -1497,7 +1502,7 @@
         tileCtx.fillStyle = theme['sheet-well'];
         tileCtx.fillRect(0, 0, cardWidth, artHeight);
 
-        const creditText = source ? credit.trim() : '';
+        const creditText = source ? formatCredit(credit) : '';
         if (source) {
           const { naturalWidth, naturalHeight } = source;
           const { x: offsetX, y: offsetY, scale: zoomScale } = crop;
