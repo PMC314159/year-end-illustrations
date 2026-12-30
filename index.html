@@ -79,7 +79,36 @@
     }
     .editor summary { padding: 9px 11px; cursor: pointer; font-weight: 700; }
     .editor summary:focus-visible { outline-offset: -2px; }
-    .editor-tuning { grid-template-columns: 1.3fr 1fr; }
+    .editor-tuning { grid-template-columns: 1.3fr 1fr 1.2fr; }
+    .frame-options {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 5px;
+      padding: 0 9px 9px;
+    }
+    .frame-choice {
+      position: relative;
+      display: grid;
+      align-content: start;
+      min-width: 0;
+      gap: 4px;
+      padding: 4px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 11px;
+      text-align: center;
+    }
+    .frame-choice:hover { background: var(--well); }
+    .frame-choice:has(:checked) { border-color: var(--accent); background: var(--field); }
+    .frame-choice:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .frame-choice input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+    .frame-choice canvas {
+      display: block;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: var(--sheet-paper);
+    }
     .fields {
       display: flex;
       align-items: end;
@@ -392,6 +421,8 @@
     @media (max-width: 870px) {
       .editor:not(.editor-tuning) { grid-template-columns: 1.25fr 1fr; }
       .editor:not(.editor-tuning) details:last-child { grid-column: 1 / -1; }
+      .editor-tuning { grid-template-columns: 1fr 1fr; }
+      .frame-section { grid-column: 1 / -1; }
     }
     @media (max-width: 560px) {
       :root { --pad: 17px; --gap: 11px; }
@@ -466,6 +497,31 @@
             <output for="tile-time"></output>
             <input id="tile-time" type="range" min=".2" max="2" step=".01" value="1.15">
           </div>
+        </div>
+      </details>
+      <details class="frame-section">
+        <summary>테두리 디자인</summary>
+        <div class="frame-options" role="radiogroup" aria-label="테두리 디자인">
+          <label class="frame-choice">
+            <input type="radio" name="frame-design" value="double" checked>
+            <canvas width="200" height="150" aria-hidden="true"></canvas>
+            별 이중선
+          </label>
+          <label class="frame-choice">
+            <input type="radio" name="frame-design" value="curve">
+            <canvas width="200" height="150" aria-hidden="true"></canvas>
+            별 곡선
+          </label>
+          <label class="frame-choice">
+            <input type="radio" name="frame-design" value="ribbon">
+            <canvas width="200" height="150" aria-hidden="true"></canvas>
+            리본 궤적
+          </label>
+          <label class="frame-choice">
+            <input type="radio" name="frame-design" value="orbit">
+            <canvas width="200" height="150" aria-hidden="true"></canvas>
+            달과 궤도
+          </label>
         </div>
       </details>
     </div>
@@ -562,6 +618,7 @@
     const themeSelect = document.querySelector('#theme');
     const frameTime = document.querySelector('#frame-time');
     const tileTime = document.querySelector('#tile-time');
+    const frameChoices = [...document.querySelectorAll('[name="frame-design"]')];
     const sheet = document.querySelector('#sheet');
     const sheetYear = document.querySelector('#sheet-year');
     const sheetPair = document.querySelector('#sheet-pair');
@@ -678,6 +735,7 @@
         hex.setCustomValidity('');
       }
       paintEditorFrame();
+      paintFrameChoices();
     }
 
     function setColor({ name, tokens, picker, hex }, color) {
@@ -687,7 +745,10 @@
       picker.value = color;
       hex.value = color.toUpperCase();
       hex.setCustomValidity('');
-      if (name === 'frame') paintEditorFrame();
+      if (name === 'frame') {
+        paintEditorFrame();
+        paintFrameChoices();
+      }
       writeSetting(`colors-${mode}`, JSON.stringify(palettes[mode]));
     }
 
@@ -729,6 +790,18 @@
       slider.addEventListener('input', updateTime);
       slider.addEventListener('change', () => writeSetting(slider.id, slider.value));
       updateTime();
+    }
+
+    const savedFrame = frameChoices.find(choice => choice.value === readSetting('frame-design'));
+    if (savedFrame) savedFrame.checked = true;
+    function selectedFrame() {
+      return frameChoices.find(choice => choice.checked).value;
+    }
+    for (const choice of frameChoices) {
+      choice.addEventListener('change', () => {
+        writeSetting('frame-design', choice.value);
+        paintEditorFrame();
+      });
     }
 
     function validateYear() {
@@ -992,9 +1065,66 @@
 
     const clamp01 = value => Math.min(1, Math.max(0, value));
 
-    function drawFrame(ctx, width, height, ink, progress = 1) {
+    function traceFrameLines(ctx, paths, progress) {
+      const lengths = paths.map(path => path.slice(1).reduce((sum, point, index) => {
+        const [x, y] = path[index];
+        const [endX, endY, cx, cy, dx, dy] = point;
+        const chord = Math.hypot(endX - x, endY - y);
+        if (cx === undefined) return sum + chord;
+        const controlLength = Math.hypot(cx - x, cy - y) + (dx === undefined
+          ? Math.hypot(endX - cx, endY - cy)
+          : Math.hypot(dx - cx, dy - cy) + Math.hypot(endX - dx, endY - dy));
+        return sum + (chord + controlLength) / 2;
+      }, 0));
+      let remaining = lengths.reduce((sum, value) => sum + value, 0) * clamp01(progress / .88);
+      paths.forEach((path, index) => {
+        if (remaining <= 0) return;
+        const distance = lengths[index];
+        ctx.setLineDash(remaining >= distance - .001 ? [] : [remaining, distance + 2]);
+        ctx.beginPath();
+        ctx.moveTo(...path[0]);
+        for (const [x, y, cx, cy, dx, dy] of path.slice(1)) {
+          if (cx === undefined) ctx.lineTo(x, y);
+          else if (dx === undefined) ctx.quadraticCurveTo(cx, cy, x, y);
+          else ctx.bezierCurveTo(cx, cy, dx, dy, x, y);
+        }
+        ctx.stroke();
+        remaining -= distance;
+      });
+      ctx.setLineDash([]);
+    }
+
+    function frameStar(ctx, x, y, size, filled) {
+      ctx.beginPath();
+      ctx.moveTo(x, y - size);
+      ctx.quadraticCurveTo(x + size * .23, y - size * .23, x + size, y);
+      ctx.quadraticCurveTo(x + size * .23, y + size * .23, x, y + size);
+      ctx.quadraticCurveTo(x - size * .23, y + size * .23, x - size, y);
+      ctx.quadraticCurveTo(x - size * .23, y - size * .23, x, y - size);
+      if (filled) ctx.fill();
+      else ctx.stroke();
+    }
+
+    function frameDot(ctx, x, y, radius, filled = true) {
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      if (filled) ctx.fill();
+      else ctx.stroke();
+    }
+
+    function drawFrame(ctx, width, height, ink, progress = 1, design = 'double') {
       const narrow = width < 560;
       const density = ctx.getTransform().a;
+      ctx.save();
+      ctx.lineWidth = Math.max(narrow ? .8 : 1, 1 / density);
+      ctx.strokeStyle = ink;
+      ctx.fillStyle = ink;
+      ctx.lineCap = 'round';
+      if (design !== 'double') {
+        drawCornerFrame(ctx, width, height, progress, design);
+        ctx.restore();
+        return;
+      }
       const pixelCenter = position => (Math.floor(position * density) + .5) / density;
       const outer = pixelCenter(narrow ? 5 : 11);
       const inner = pixelCenter(narrow ? 11 : 21);
@@ -1017,54 +1147,20 @@
           [outer + corner, outer, outer + corner, outer + corner], [mid + small, outer]],
         [[inner, leftBreak - notch], [inner, inner], [mid + notch / 2, inner]],
       ];
-      const length = path => path.slice(1).reduce((sum, point, index) => {
-        const [x, y] = path[index];
-        return sum + Math.hypot(point[0] - x, point[1] - y) * (point.length === 4 ? 1.16 : 1);
-      }, 0);
-      const lengths = paths.map(length);
-      let remaining = lengths.reduce((sum, value) => sum + value, 0) * clamp01(progress / .88);
-      ctx.save();
-      ctx.lineWidth = Math.max(narrow ? .8 : 1, 1 / density);
-      ctx.strokeStyle = ink;
-      ctx.fillStyle = ctx.strokeStyle;
-      ctx.lineCap = 'round';
-      paths.forEach((path, index) => {
-        if (remaining <= 0) return;
-        const distance = lengths[index];
-        ctx.setLineDash(remaining >= distance ? [] : [remaining, distance + 2]);
-        ctx.beginPath();
-        ctx.moveTo(...path[0]);
-        for (const [x, y, cx, cy] of path.slice(1)) {
-          if (cx === undefined) ctx.lineTo(x, y);
-          else ctx.quadraticCurveTo(cx, cy, x, y);
-        }
-        ctx.stroke();
-        remaining -= distance;
-      });
-      ctx.setLineDash([]);
+      traceFrameLines(ctx, paths, progress);
       ctx.globalAlpha = clamp01((progress - .83) / .17);
-
-      function star(x, y, size, filled) {
-        ctx.beginPath();
-        ctx.moveTo(x, y - size);
-        ctx.quadraticCurveTo(x + size * .23, y - size * .23, x + size, y);
-        ctx.quadraticCurveTo(x + size * .23, y + size * .23, x, y + size);
-        ctx.quadraticCurveTo(x - size * .23, y + size * .23, x - size, y);
-        ctx.quadraticCurveTo(x - size * .23, y - size * .23, x, y - size);
-        if (filled) ctx.fill();
-        else ctx.stroke();
-      }
-
-      star(inner, inner, large, true);
-      star(width - inner, height - inner, large, true);
-      star(mid + small, outer, small * .75, false);
-      star(mid + small * 2.65, outer, small * .75, true);
-      star(mid - small, height - outer, small * .75, false);
-      star(mid - small * 2.65, height - outer, small * .75, true);
-      star(outer, leftBreak - small, small * .8, false);
-      star(outer, leftBreak + small * .75, small * .8, true);
-      star(width - outer, rightBreak + small, small * .8, false);
-      star(width - outer, rightBreak - small * .75, small * .8, true);
+      [
+        [inner, inner, large, true],
+        [width - inner, height - inner, large, true],
+        [mid + small, outer, small * .75, false],
+        [mid + small * 2.65, outer, small * .75, true],
+        [mid - small, height - outer, small * .75, false],
+        [mid - small * 2.65, height - outer, small * .75, true],
+        [outer, leftBreak - small, small * .8, false],
+        [outer, leftBreak + small * .75, small * .8, true],
+        [width - outer, rightBreak + small, small * .8, false],
+        [width - outer, rightBreak - small * .75, small * .8, true],
+      ].forEach(mark => frameStar(ctx, ...mark));
 
       for (const [x, y, radius] of [
         [mid + notch, outer, 1.35], [mid - small, inner, 1.35], [mid + notch / 2, inner, 2.5],
@@ -1072,11 +1168,101 @@
         [inner, leftBreak - notch, 2.5], [inner, leftBreak - small, 1.35], [outer, leftBreak + notch, 1.35],
         [width - outer, rightBreak - notch, 1.35], [width - inner, rightBreak + small, 1.35], [width - inner, rightBreak + notch, 2.5],
       ]) {
-        ctx.beginPath();
-        ctx.arc(x, y, narrow ? radius * .75 : radius, 0, Math.PI * 2);
-        ctx.fill();
+        frameDot(ctx, x, y, narrow ? radius * .75 : radius);
       }
       ctx.restore();
+    }
+
+    function drawCornerFrame(ctx, width, height, progress, design) {
+      const unit = width < 260 ? .55 : width < 560 ? .59 : 1;
+      const inset = 16 * unit;
+      const bend = 19 * unit;
+      const reach = Math.min(width * .29, 260 * unit);
+      const leg = Math.min(height * .25, 140 * unit);
+      const mirror = path => path.map(point => point.map((value, axis) => (axis % 2 ? height : width) - value));
+      const corner = [[reach, inset], [inset + bend, inset],
+        [inset, inset + bend, inset, inset], [inset, leg]];
+      let paths;
+      let stars;
+      let dots;
+
+      if (design === 'curve') {
+        const sweep = [[width * .56, 3 * unit], [width * .79, 25 * unit, width * .64, 20 * unit]];
+        const trailing = [[width * .87, 26 * unit], [width - 2 * unit, 6 * unit, width * .96, 25 * unit]];
+        paths = [corner, sweep, trailing, mirror(corner), mirror(sweep), mirror(trailing)];
+        stars = [
+          [inset, leg, 7 * unit, true],
+          [width * .87, 26 * unit, 9 * unit, true],
+          [width - inset, height - leg, 7 * unit, true],
+          [width * .13, height - 26 * unit, 9 * unit, true],
+        ];
+        dots = [[reach, inset, 2.6 * unit], [width - reach, height - inset, 2.6 * unit]];
+      } else if (design === 'ribbon') {
+        const edge = width - 3 * unit;
+        const peak = width - 24 * unit;
+        const crest = Math.min(height * .17, 83 * unit);
+        const ribbonTop = [[edge, 3 * unit], [peak, crest - 10 * unit, width - 20 * unit, crest * .60]];
+        const ribbonBottom = [[peak, crest + 10 * unit], [edge, crest * 2, width - 28 * unit, crest * 1.46]];
+        const tail = [[5 * unit, height - crest * 1.35],
+          [21 * unit, height - 43 * unit, 29 * unit, height - crest, 14 * unit, height - 74 * unit],
+          [reach * .59, height - 20 * unit, 36 * unit, height - 7 * unit, reach * .47, height - 41 * unit],
+          [reach * .83, height - 7 * unit, reach * .73, height - 11 * unit]];
+        paths = [corner, ribbonTop, ribbonBottom, mirror(corner), tail];
+        stars = [
+          [inset, leg, 6.5 * unit, true],
+          [peak, crest, 10 * unit, false],
+          [width - inset, height - leg, 8 * unit, true],
+          [5 * unit, height - crest * 1.35, 5 * unit, true],
+          [reach * .83, height - 7 * unit, 4.5 * unit, false],
+        ];
+        dots = [[reach, inset, 2.4 * unit], [width - reach, height - inset, 2.8 * unit]];
+      } else {
+        const moonX = width - 17 * unit;
+        const moonY = Math.min(height * .25, 123 * unit);
+        const moonRadius = 13 * unit;
+        const moon = [[moonX + 4 * unit, moonY - moonRadius],
+          [moonX + 4 * unit, moonY + moonRadius, moonX - 19 * unit, moonY],
+          [moonX + 4 * unit, moonY - moonRadius, moonX - 7 * unit, moonY]];
+        const rightEdge = [[width - 7 * unit, 2 * unit], [width - 7 * unit, moonY - 31 * unit]];
+        const rightCurve = [[width - 2 * unit, moonY + 37 * unit],
+          [width - 20 * unit, moonY + 76 * unit, width - 27 * unit, moonY + 59 * unit],
+          [width - 3 * unit, moonY + 110 * unit, width - 17 * unit, moonY + 94 * unit]];
+        const lowerOrbit = [[3 * unit, height - leg * 1.38],
+          [23 * unit, height - 29 * unit, 8 * unit, height - leg, 35 * unit, height - 51 * unit],
+          [reach * .82, height - 5 * unit, reach * .39, height - 9 * unit]];
+        const lowerTrail = [[3 * unit, height - 63 * unit], [12 * unit, height - 25 * unit, 16 * unit, height - 43 * unit],
+          [reach * .54, height - 13 * unit, reach * .23, height - 27 * unit]];
+        const dash = Array.from({ length: 5 }, (_, index) => {
+          const t = index / 5;
+          const dashPoint = step => [moonX - (12 - 14 * step ** 2) * unit, moonY + (16 + 12 * step) * unit];
+          return [dashPoint(t), dashPoint(t + .085)];
+        });
+        paths = [rightEdge, moon, ...dash, rightCurve, lowerOrbit, lowerTrail];
+        stars = [
+          [moonX - 4 * unit, moonY - 24 * unit, 5 * unit, true],
+          [width - 20 * unit, moonY + 76 * unit, 6.5 * unit, false],
+          [7 * unit, height - leg, 5 * unit, false],
+          [reach * .54, height - 13 * unit, 7 * unit, true],
+          [reach * .67, height - 21 * unit, 4.5 * unit, false],
+        ];
+        dots = [[moonX - 9 * unit, moonY - 15 * unit, 2.8 * unit, false],
+          [reach * .77, height - 19 * unit, 1.7 * unit], [3 * unit, height - 63 * unit, 2 * unit, false]];
+      }
+
+      traceFrameLines(ctx, paths, progress);
+      ctx.globalAlpha = clamp01((progress - .83) / .17);
+      stars.forEach(mark => frameStar(ctx, ...mark));
+      dots.forEach(mark => frameDot(ctx, ...mark));
+    }
+
+    function paintFrameChoices() {
+      const ink = getComputedStyle(sheet).getPropertyValue('--sheet-frame').trim();
+      for (const choice of frameChoices) {
+        const canvas = choice.parentElement.querySelector('canvas');
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        drawFrame(ctx, canvas.width, canvas.height, ink, 1, choice.value);
+      }
     }
 
     function paintEditorFrame() {
@@ -1088,7 +1274,7 @@
       const ctx = frame.getContext('2d');
       ctx.scale(scale, scale);
       const ink = getComputedStyle(sheet).getPropertyValue('--sheet-frame').trim();
-      drawFrame(ctx, width, height, ink);
+      drawFrame(ctx, width, height, ink, 1, selectedFrame());
     }
     applyPalette();
     new ResizeObserver(paintEditorFrame).observe(frame);
@@ -1103,6 +1289,7 @@
       const borderTime = frameTime.valueAsNumber;
       const entranceTime = tileTime.valueAsNumber;
       const monthInterval = entranceTime / 2;
+      const frameDesign = selectedFrame();
       const canvas = document.createElement('canvas');
       const background = document.createElement('canvas');
       const width = 1200;
@@ -1210,7 +1397,7 @@
         output.drawImage(background, 0, 0);
         output.save();
         output.scale(scale, scale);
-        drawFrame(output, width, canvas.height / scale, theme['sheet-frame'], clamp01(time / borderTime));
+        drawFrame(output, width, canvas.height / scale, theme['sheet-frame'], clamp01(time / borderTime), frameDesign);
         tiles.forEach(({ tile, x, y, artHeight, direction }, index) => {
           const progress = clamp01((time - borderTime - index * monthInterval) / entranceTime);
           if (!progress) return;
