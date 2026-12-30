@@ -1697,7 +1697,7 @@
       const { createH264MP4Encoder } = await loadEncoderLibrary('./vendor/h264.js', 'HME');
       const encoder = await createH264MP4Encoder();
       const { width, height } = scene.canvas;
-      Object.assign(encoder, { width, height, frameRate, quantizationParameter: 17, speed: 6, groupOfPictures: frameRate * 4 });
+      Object.assign(encoder, { width, height, frameRate, quantizationParameter: 17, speed: 6, groupOfPictures: frameRate });
       let pixels;
       try {
         encoder.initialize();
