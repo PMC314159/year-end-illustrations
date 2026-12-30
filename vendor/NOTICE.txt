@@ -1,0 +1,9 @@
+encoders.js bundles the following unmodified package source:
+
+Mediabunny 1.63.0 (MPL-2.0)
+https://www.npmjs.com/package/mediabunny/v/1.63.0
+https://registry.npmjs.org/mediabunny/-/mediabunny-1.63.0.tgz
+
+gifenc 1.0.3 (MIT)
+https://www.npmjs.com/package/gifenc/v/1.0.3
+https://registry.npmjs.org/gifenc/-/gifenc-1.0.3.tgz

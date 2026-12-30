@@ -14,13 +14,12 @@
       --accent: #543b49;
       --line: #d8d1cf;
       --well: #eae6e4;
-      --card: #f8f4ef;
       --sans: "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
       --serif: "Batang", "AppleMyungjo", "Noto Serif CJK KR", Georgia, serif;
       --pad: 36px;
       --gap: 16px;
-      --month-height: 31px;
-      --credit-height: 34px;
+      --credit-height: 27px;
+      --stagger: 10px;
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -30,20 +29,48 @@
       color: var(--ink);
       font: 14px var(--sans);
     }
-    button, input { font: inherit; color: inherit; }
+    button, input, select { font: inherit; color: inherit; }
     button { cursor: pointer; }
     button:disabled { cursor: wait; opacity: .65; }
     :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
     .workspace { width: min(1200px, calc(100% - 40px)); margin: 28px auto 40px; }
-    .toolbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      margin-bottom: 12px;
-      min-height: 42px;
+    .editor {
+      display: grid;
+      grid-template-columns: 1fr .7fr 1.65fr;
+      align-items: start;
+      gap: 8px;
+      margin-bottom: 8px;
     }
+    .editor details {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: var(--paper);
+    }
+    .editor summary { padding: 9px 11px; cursor: pointer; font-weight: 700; }
+    .editor summary:focus-visible { outline-offset: -2px; }
+    .fields {
+      display: flex;
+      align-items: end;
+      gap: 8px;
+      padding: 0 10px 10px;
+    }
+    .fields label { display: grid; gap: 4px; min-width: 0; color: var(--muted); font-size: 12px; }
+    .fields input, .fields select {
+      width: 100%;
+      min-height: 34px;
+      padding: 6px 8px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: white;
+      color: var(--ink);
+    }
+    .year-field { width: 70px; flex: none; }
+    .pair-field, .layout-field { flex: 1; }
     .status { margin: 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .workspace > .status { margin: 0 0 9px; }
+    .toolbar-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px 10px; }
+    .toolbar-actions button { min-height: 34px; padding-block: 7px; font-size: 12px; }
     .save {
       flex: none;
       padding: 11px 17px;
@@ -54,14 +81,17 @@
       font-weight: 700;
     }
     .save:hover:not(:disabled) { background: #3d2935; }
+    .sheet-scroll { overflow-x: auto; box-shadow: 0 12px 30px #3425300a; }
     .sheet {
-      padding: 29px var(--pad) 36px;
-      border: 1px solid var(--line);
-      border-top: 4px solid var(--accent);
+      --columns: 6;
+      position: relative;
+      min-width: 590px;
+      padding: 33px var(--pad) calc(37px + var(--stagger));
       border-radius: 3px;
       background: var(--paper);
-      box-shadow: 0 12px 30px #3425300a;
     }
+    .sheet[data-layout="4"] { --columns: 4; min-width: 440px; }
+    .frame { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
     .sheet-heading {
       display: grid;
       justify-items: center;
@@ -72,43 +102,45 @@
       min-width: 0;
     }
     h1 { margin: 0; font: 700 42px/1 var(--serif); color: var(--ink); }
-    .year, .pair {
-      padding: 2px 5px;
-      border: 1px solid transparent;
-      border-radius: 3px;
-      background: transparent;
-      text-align: center;
-    }
     .year {
-      width: 82px;
       color: var(--accent);
       font: 700 17px/1.1 Georgia, serif;
       letter-spacing: .18em;
       font-variant-numeric: lining-nums;
     }
-    .pair { width: min(470px, 100%); font-size: 15px; }
-    .year:hover, .pair:hover, .pair:placeholder-shown { border-color: var(--line); }
+    .pair { max-width: 100%; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     input::placeholder { color: var(--muted); opacity: 1; }
     .months {
       display: grid;
-      grid-template-columns: repeat(6, minmax(0, 1fr));
+      grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
       gap: var(--gap);
     }
     .month {
       position: relative;
       min-width: 0;
-      border: 1px solid var(--line);
-      border-radius: 5px;
-      background: var(--card);
     }
+    .month:nth-child(even) { top: var(--stagger); }
     .month-bar {
+      position: absolute;
+      inset: 0 0 auto;
+      z-index: 2;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      height: var(--month-height);
+      height: 29px;
       padding: 0 9px;
+      pointer-events: none;
     }
-    .month-name { margin: 0; font-size: 12px; font-weight: 700; color: var(--accent); }
+    .month-name { position: relative; margin: 0; font-size: 12px; font-weight: 700; color: var(--accent); }
+    .month.has-image .month-bar::before {
+      position: absolute;
+      inset: 0 auto auto 0;
+      width: 66px;
+      height: 39px;
+      background: radial-gradient(ellipse 66px 39px at 0 0, #18111b91, #18111b38 53%, transparent);
+      content: "";
+    }
+    .month.has-image .month-name { color: white; text-shadow: 0 1px 3px #18111bbb; }
     .remove {
       display: grid;
       place-items: center;
@@ -118,12 +150,13 @@
       padding: 0 0 2px;
       border: 0;
       border-radius: 3px;
-      background: transparent;
-      color: var(--muted);
+      background: #18111b75;
+      color: white;
+      pointer-events: auto;
       font: 21px/1 system-ui, sans-serif;
     }
     .remove[hidden], .art-image[hidden], .upload-prompt[hidden] { display: none; }
-    .remove:hover { background: var(--well); color: var(--ink); }
+    .remove:hover { background: #18111bcc; }
     .art {
       position: relative;
       display: grid;
@@ -132,7 +165,6 @@
       aspect-ratio: 4 / 5;
       padding: 0;
       border: 0;
-      border-block: 1px solid var(--line);
       background: var(--well);
       overflow: hidden;
     }
@@ -179,14 +211,14 @@
       height: var(--credit-height);
       padding: 0 8px;
       border: 0;
-      border-radius: 0 0 4px 4px;
+      border-radius: 3px;
       background: transparent;
       color: var(--muted);
       font-size: 11px;
       text-align: center;
     }
     .credit:focus-visible { outline-offset: -3px; }
-    .credit:hover, .credit:focus { background: var(--paper); }
+    .credit:hover, .credit:focus { background: #efebe7; }
 
     .crop-dialog {
       width: min(420px, calc(100% - 24px));
@@ -238,35 +270,69 @@
     }
     .crop-action:hover { background: var(--well); }
     .crop-apply { padding: 8px 13px; font-size: 12px; }
+    .preview-dialog { width: min(900px, calc(100% - 24px)); }
+    .animation-canvas { display: grid; justify-items: center; }
+    .animation-canvas canvas { display: block; width: auto; max-width: 100%; max-height: 68vh; object-fit: contain; }
 
-    @media (max-width: 930px) {
-      .months { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    @media (max-width: 870px) {
+      .editor { grid-template-columns: 1.25fr 1fr; }
+      .editor details:last-child { grid-column: 1 / -1; }
     }
     @media (max-width: 560px) {
-      :root { --pad: 14px; --gap: 11px; }
+      :root { --pad: 17px; --gap: 11px; }
       .workspace { width: calc(100% - 24px); margin-top: 13px; }
-      .sheet { padding-block: 19px 16px; }
+      .sheet { padding-block: 22px calc(19px + var(--stagger)); }
       .sheet-heading { margin-bottom: 17px; }
-      .months { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       h1 { font-size: 35px; }
       .status { font-size: 12px; }
+      .fields { flex-wrap: wrap; }
     }
   </style>
 </head>
 <body>
   <main class="workspace">
-    <div class="toolbar">
-      <p class="status" id="status" role="status">0 / 12장</p>
-      <button class="save" id="save" type="button">PNG 저장</button>
+    <div class="editor">
+      <details open>
+        <summary>기본 정보</summary>
+        <div class="fields">
+          <label class="year-field">연도<input id="year" inputmode="numeric" maxlength="4" autocomplete="off"></label>
+          <label class="pair-field">페어명<input id="pair" maxlength="60" autocomplete="off"></label>
+        </div>
+      </details>
+      <details open>
+        <summary>배치</summary>
+        <div class="fields">
+          <label class="layout-field">
+            월별 칸 배치
+            <select id="layout">
+              <option value="6">가로 6칸 × 세로 2줄</option>
+              <option value="4">가로 4칸 × 세로 3줄</option>
+            </select>
+          </label>
+        </div>
+      </details>
+      <details open>
+        <summary>미리보기·저장</summary>
+        <div class="toolbar-actions">
+          <button class="crop-action" id="preview" type="button">애니메이션 재생</button>
+          <button class="crop-action" data-export="mp4" type="button">MP4 저장</button>
+          <button class="crop-action" data-export="gif" type="button">GIF 저장</button>
+          <button class="save" data-export="png" type="button">PNG 저장</button>
+        </div>
+      </details>
     </div>
-    <section class="sheet" aria-labelledby="title">
-      <header class="sheet-heading">
-        <input class="year" id="year" aria-label="연도" inputmode="numeric" maxlength="4" autocomplete="off">
-        <h1 id="title">일러스트 연말정산</h1>
-        <input class="pair" id="pair" aria-label="페어명" placeholder="페어명 입력" maxlength="60" autocomplete="off">
-      </header>
-      <div class="months" id="months"></div>
-    </section>
+    <p class="status" id="status" role="status">0 / 12장</p>
+    <div class="sheet-scroll" tabindex="0" role="region" aria-label="일러스트 연말정산 편집판">
+      <section class="sheet" id="sheet" aria-labelledby="title" data-layout="6">
+        <canvas class="frame" id="frame" aria-hidden="true"></canvas>
+        <header class="sheet-heading">
+          <span class="year" id="sheet-year"></span>
+          <h1 id="title">일러스트 연말정산</h1>
+          <span class="pair" id="sheet-pair"></span>
+        </header>
+        <div class="months" id="months"></div>
+      </section>
+    </div>
   </main>
   <dialog class="crop-dialog" id="crop-dialog" aria-labelledby="crop-title">
     <form method="dialog">
@@ -281,11 +347,21 @@
         <output id="zoom-value" for="zoom">100%</output>
       </div>
       <div class="crop-actions">
+        <input id="crop-file" type="file" accept="image/*" hidden>
         <button class="crop-action" id="replace" type="button">이미지 교체</button>
         <button class="crop-action" id="reset-crop" type="button">초기화</button>
         <button class="crop-action" value="cancel">취소</button>
-        <button class="save crop-apply" value="apply">적용</button>
+        <button class="save crop-apply" id="apply-crop" value="apply">적용</button>
       </div>
+      <p class="status" id="crop-status" role="status" hidden></p>
+    </form>
+  </dialog>
+  <dialog class="crop-dialog preview-dialog" id="preview-dialog" aria-labelledby="preview-title">
+    <h2 class="crop-heading" id="preview-title">애니메이션 미리보기</h2>
+    <div class="animation-canvas" id="animation-canvas"></div>
+    <form method="dialog" class="crop-actions">
+      <button class="crop-action" id="replay" type="button">다시 재생</button>
+      <button class="save crop-apply">닫기</button>
     </form>
   </dialog>
   <template id="month-template">
@@ -308,36 +384,63 @@
   <script>
     const year = document.querySelector('#year');
     const pair = document.querySelector('#pair');
+    const layout = document.querySelector('#layout');
+    const sheet = document.querySelector('#sheet');
+    const sheetYear = document.querySelector('#sheet-year');
+    const sheetPair = document.querySelector('#sheet-pair');
     const title = document.querySelector('#title');
     const status = document.querySelector('#status');
     const months = document.querySelector('#months');
-    const save = document.querySelector('#save');
+    const toolbarButtons = document.querySelectorAll('.toolbar-actions button');
+    const frame = document.querySelector('#frame');
+    const previewDialog = document.querySelector('#preview-dialog');
+    const previewCanvas = document.querySelector('#animation-canvas');
     const template = document.querySelector('#month-template');
     const cropDialog = document.querySelector('#crop-dialog');
     const cropPreview = document.querySelector('#crop-preview');
     const cropImage = document.querySelector('#crop-image');
+    const cropFile = document.querySelector('#crop-file');
+    const cropStatus = document.querySelector('#crop-status');
+    const applyCrop = document.querySelector('#apply-crop');
     const zoom = document.querySelector('#zoom');
     const zoomValue = document.querySelector('#zoom-value');
     const currentYear = String(new Date().getFullYear());
     const defaultCrop = { x: 0, y: 0, scale: 1 };
     const slots = [];
     let pendingUploads = 0;
+    let exporting = false;
     let cropSlot;
     let draftCrop;
+    let draftImage;
+    let cropRevision = 0;
     let drag;
 
     year.value = currentYear;
+    sheetYear.textContent = year.value;
     year.addEventListener('input', () => {
       year.value = year.value.replace(/\D/g, '');
+      sheetYear.textContent = year.value;
       year.setCustomValidity(year.value.length === 4 ? '' : '연도를 네 자리로 입력해 주세요.');
     });
+    pair.addEventListener('input', () => { sheetPair.textContent = pair.value.trim(); });
+    layout.addEventListener('change', () => { sheet.dataset.layout = layout.value; });
+
+    function validateYear() {
+      if (year.validity.valid) return true;
+      year.closest('details').open = true;
+      return year.reportValidity();
+    }
 
     function showStatus(message = '') {
       const count = slots.filter(slot => slot.source).length;
       status.textContent = message || `${count} / 12장`;
     }
+    function updateToolbar() {
+      toolbarButtons.forEach(button => { button.disabled = exporting || pendingUploads > 0; });
+    }
 
     function updateSlot(slot) {
+      slot.art.closest('.month').classList.toggle('has-image', Boolean(slot.source));
       slot.image.hidden = !slot.source;
       slot.prompt.hidden = Boolean(slot.source);
       slot.remove.hidden = !slot.source;
@@ -359,7 +462,10 @@
     function openCrop(slot) {
       cropSlot = slot;
       draftCrop = { ...slot.crop };
+      draftImage = slot.source;
       cropImage.src = slot.source.src;
+      cropStatus.hidden = true;
+      applyCrop.disabled = false;
       document.querySelector('#crop-title').textContent = `${slot.name} 일러스트 편집`;
       cropDialog.returnValue = '';
       updateCropPreview();
@@ -399,15 +505,52 @@
       draftCrop = { ...defaultCrop };
       updateCropPreview();
     });
-    document.querySelector('#replace').addEventListener('click', () => cropSlot.file.click());
+    document.querySelector('#replace').addEventListener('click', () => cropFile.click());
+    cropFile.addEventListener('change', async () => {
+      const file = cropFile.files[0];
+      cropFile.value = '';
+      if (!file) return;
+      const revision = ++cropRevision;
+      const url = URL.createObjectURL(file);
+      const image = new Image();
+      applyCrop.disabled = true;
+      cropStatus.hidden = true;
+      try {
+        image.src = url;
+        await image.decode();
+        if (revision !== cropRevision || !cropDialog.open) return;
+        if (draftImage !== cropSlot.source) URL.revokeObjectURL(draftImage.src);
+        draftImage = image;
+        draftCrop = { ...defaultCrop };
+        cropImage.src = url;
+        updateCropPreview();
+      } catch {
+        if (revision === cropRevision && cropDialog.open) {
+          cropStatus.textContent = '이미지를 열 수 없어요. 다른 이미지 파일을 선택해 주세요.';
+          cropStatus.hidden = false;
+        }
+      } finally {
+        if (draftImage !== image) URL.revokeObjectURL(url);
+        if (revision === cropRevision) applyCrop.disabled = false;
+      }
+    });
     cropDialog.addEventListener('close', () => {
       if (cropDialog.open) return;
+      cropRevision++;
       if (cropDialog.returnValue === 'apply') {
+        if (draftImage !== cropSlot.source) {
+          URL.revokeObjectURL(cropSlot.source.src);
+          cropSlot.source = draftImage;
+          cropSlot.image.src = draftImage.src;
+        }
         cropSlot.crop = draftCrop;
         updateSlot(cropSlot);
+      } else if (draftImage !== cropSlot.source) {
+        URL.revokeObjectURL(draftImage.src);
       }
       cropImage.removeAttribute('src');
       cropSlot = null;
+      draftImage = null;
       drag = null;
     });
 
@@ -417,7 +560,8 @@
       const url = URL.createObjectURL(file);
       const image = new Image();
       pendingUploads++;
-      save.disabled = true;
+      updateToolbar();
+      slot.art.disabled = true;
       try {
         image.src = url;
         await image.decode();
@@ -427,20 +571,15 @@
         slot.crop = { ...defaultCrop };
         slot.image.src = url;
         updateSlot(slot);
-        if (cropSlot === slot && cropDialog.open) {
-          draftCrop = { ...slot.crop };
-          cropImage.src = url;
-          updateCropPreview();
-        }
       } catch {
         if (slot.revision === replacement) {
-          if (cropSlot === slot && cropDialog.open) cropDialog.close();
           showStatus(`${slot.name} 이미지를 열 수 없어요. 다른 이미지 파일을 선택해 주세요.`);
         }
       } finally {
         if (slot.source !== image) URL.revokeObjectURL(url);
+        if (slot.revision === replacement) slot.art.disabled = false;
         pendingUploads--;
-        save.disabled = pendingUploads > 0;
+        updateToolbar();
       }
     }
 
@@ -471,6 +610,7 @@
       });
       slot.remove.addEventListener('click', () => {
         slot.revision++;
+        slot.art.disabled = false;
         URL.revokeObjectURL(slot.source.src);
         slot.source = null;
         slot.image.removeAttribute('src');
@@ -494,26 +634,130 @@
       updateSlot(slot);
     }
 
-    function drawSheet() {
+    const borderTime = 1.2;
+    const monthInterval = .36;
+    const entranceTime = .42;
+    const clamp01 = value => Math.min(1, Math.max(0, value));
+
+    function drawFrame(ctx, width, height, progress = 1) {
+      const narrow = width < 560;
+      const outer = narrow ? 5 : 11;
+      const inner = narrow ? 11 : 21;
+      const corner = narrow ? 18 : 28;
+      const small = narrow ? 6 : 9;
+      const large = small * 1.2;
+      const notch = narrow ? 23 : 32;
+      const mid = width / 2;
+      const leftBreak = height * .43;
+      const rightBreak = height - leftBreak;
+      const paths = [
+        [[mid + notch, outer], [width - inner, outer], [width - inner, rightBreak + small]],
+        [[mid - small, inner], [width - outer, inner], [width - outer, rightBreak - notch]],
+        [[width - outer, rightBreak + small], [width - outer, height - outer - corner],
+          [width - outer - corner, height - outer, width - outer - corner, height - outer - corner], [mid - small, height - outer]],
+        [[width - inner, rightBreak + notch], [width - inner, height - inner], [mid - notch / 2, height - inner]],
+        [[mid - notch, height - outer], [outer, height - outer], [outer, leftBreak + notch]],
+        [[mid + small, height - inner], [inner, height - inner], [inner, leftBreak - small]],
+        [[outer, leftBreak - small], [outer, outer + corner],
+          [outer + corner, outer, outer + corner, outer + corner], [mid + small, outer]],
+        [[inner, leftBreak - notch], [inner, inner], [mid + notch / 2, inner]],
+      ];
+      const length = path => path.slice(1).reduce((sum, point, index) => {
+        const [x, y] = path[index];
+        return sum + Math.hypot(point[0] - x, point[1] - y) * (point.length === 4 ? 1.16 : 1);
+      }, 0);
+      const lengths = paths.map(length);
+      let remaining = lengths.reduce((sum, value) => sum + value, 0) * clamp01(progress / .88);
+      ctx.save();
+      ctx.lineWidth = narrow ? .65 : .85;
+      ctx.strokeStyle = '#30282d';
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.lineCap = 'round';
+      paths.forEach((path, index) => {
+        if (remaining <= 0) return;
+        const distance = lengths[index];
+        ctx.setLineDash(remaining >= distance ? [] : [remaining, distance + 2]);
+        ctx.beginPath();
+        ctx.moveTo(...path[0]);
+        for (const [x, y, cx, cy] of path.slice(1)) {
+          if (cx === undefined) ctx.lineTo(x, y);
+          else ctx.quadraticCurveTo(cx, cy, x, y);
+        }
+        ctx.stroke();
+        remaining -= distance;
+      });
+      ctx.setLineDash([]);
+      ctx.globalAlpha = clamp01((progress - .83) / .17);
+
+      function star(x, y, size, filled) {
+        ctx.beginPath();
+        ctx.moveTo(x, y - size);
+        ctx.quadraticCurveTo(x + size * .23, y - size * .23, x + size, y);
+        ctx.quadraticCurveTo(x + size * .23, y + size * .23, x, y + size);
+        ctx.quadraticCurveTo(x - size * .23, y + size * .23, x - size, y);
+        ctx.quadraticCurveTo(x - size * .23, y - size * .23, x, y - size);
+        if (filled) ctx.fill();
+        else ctx.stroke();
+      }
+
+      star(inner, inner, large, true);
+      star(width - inner, height - inner, large, true);
+      star(mid + small, outer, small * .75, false);
+      star(mid + small * 2.65, outer, small * .75, true);
+      star(mid - small, height - outer, small * .75, false);
+      star(mid - small * 2.65, height - outer, small * .75, true);
+      star(outer, leftBreak - small, small * .8, false);
+      star(outer, leftBreak + small * .75, small * .8, true);
+      star(width - outer, rightBreak + small, small * .8, false);
+      star(width - outer, rightBreak - small * .75, small * .8, true);
+
+      for (const [x, y, radius] of [
+        [mid + notch, outer, 1.35], [mid - small, inner, 1.35], [mid + notch / 2, inner, 2.5],
+        [mid - notch, height - outer, 1.35], [mid + small, height - inner, 1.35], [mid - notch / 2, height - inner, 2.5],
+        [inner, leftBreak - notch, 2.5], [inner, leftBreak - small, 1.35], [outer, leftBreak + notch, 1.35],
+        [width - outer, rightBreak - notch, 1.35], [width - inner, rightBreak + small, 1.35], [width - inner, rightBreak + notch, 2.5],
+      ]) {
+        ctx.beginPath();
+        ctx.arc(x, y, narrow ? radius * .75 : radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      if (!width || !height) return;
+      const scale = window.devicePixelRatio || 1;
+      frame.width = Math.round(width * scale);
+      frame.height = Math.round(height * scale);
+      const ctx = frame.getContext('2d');
+      ctx.scale(scale, scale);
+      drawFrame(ctx, width, height);
+    }).observe(frame);
+
+    function createScene(targetWidth, format) {
       const styles = getComputedStyle(document.documentElement);
       const theme = name => styles.getPropertyValue(`--${name}`).trim();
       const canvas = document.createElement('canvas');
-      // The PNG keeps the six-column layout on every device.
+      const background = document.createElement('canvas');
       const width = 1200;
-      const scale = 2.5;
-      const columns = 6;
+      const scale = targetWidth / width;
+      const columns = Number(layout.value);
+      const rows = Math.ceil(slots.length / columns);
       const margin = 37;
       const gap = 16;
       const gridTop = 166;
-      const monthHeight = parseFloat(theme('month-height'));
       const creditHeight = parseFloat(theme('credit-height'));
+      const stagger = parseFloat(theme('stagger'));
       const cardWidth = (width - 2 * margin - (columns - 1) * gap) / columns;
-      const artHeight = (cardWidth - 2) * 5 / 4;
-      const cardHeight = 2 + monthHeight + artHeight + creditHeight;
-      const height = Math.ceil(gridTop + 2 * cardHeight + gap + margin);
-      canvas.width = width * scale;
-      canvas.height = Math.ceil(height * scale);
-      const ctx = canvas.getContext('2d', { alpha: false });
+      const artHeight = cardWidth * 5 / 4;
+      const cardHeight = artHeight + creditHeight;
+      const height = Math.ceil(gridTop + rows * cardHeight + (rows - 1) * gap + margin + stagger);
+      canvas.width = background.width = targetWidth;
+      canvas.height = background.height = Math.ceil(height * scale / 2) * 2;
+      const output = canvas.getContext('2d', { alpha: false, willReadFrequently: format === 'gif' });
+      const ctx = background.getContext('2d', { alpha: false });
+      const images = [];
       ctx.scale(scale, scale);
       ctx.textBaseline = 'middle';
 
@@ -526,10 +770,6 @@
 
       ctx.fillStyle = theme('paper');
       ctx.fillRect(0, 0, width, canvas.height / scale);
-      ctx.strokeStyle = theme('line');
-      ctx.strokeRect(.5, .5, width - 1, canvas.height / scale - 1);
-      ctx.fillStyle = theme('accent');
-      ctx.fillRect(0, 0, width, 4);
 
       ctx.textAlign = 'center';
       ctx.letterSpacing = '3px';
@@ -540,67 +780,243 @@
 
       slots.forEach((slot, index) => {
         const x = margin + (index % columns) * (cardWidth + gap);
-        const y = gridTop + Math.floor(index / columns) * (cardHeight + gap);
-        const artY = y + 1 + monthHeight;
-        ctx.beginPath();
-        ctx.roundRect(x + .5, y + .5, cardWidth - 1, cardHeight - 1, 5);
-        ctx.fillStyle = theme('card');
-        ctx.fill();
-        ctx.stroke();
-
-        const artWidth = cardWidth - 2;
-        ctx.fillStyle = theme('line');
-        ctx.fillRect(x + 1, artY, artWidth, artHeight);
+        const artY = gridTop + Math.floor(index / columns) * (cardHeight + gap) + (index % 2) * stagger;
         ctx.fillStyle = theme('well');
-        ctx.fillRect(x + 1, artY + 1, artWidth, artHeight - 2);
-        if (slot.source) {
-          const { naturalWidth, naturalHeight } = slot.source;
-          const frameHeight = artHeight - 2;
+        ctx.fillRect(x, artY, cardWidth, artHeight);
+        const creditText = slot.credit.value.trim();
+        const creditY = artY + artHeight + creditHeight / 2;
+        const creditFont = `11px ${theme('sans')}`;
+        if (!slot.source) {
+          ctx.textAlign = 'left';
+          label(slot.name, x + 9, artY + 14.5, `700 12px ${theme('sans')}`, 'accent', cardWidth - 18);
+          ctx.textAlign = 'center';
+          label(creditText, x + cardWidth / 2, creditY, creditFont, 'muted', cardWidth - 16);
+        } else {
+          const { source } = slot;
+          const { naturalWidth, naturalHeight } = source;
           const { x: offsetX, y: offsetY, scale: zoomScale } = slot.crop;
-          const ratio = Math.min(artWidth / naturalWidth, frameHeight / naturalHeight) * zoomScale;
+          const ratio = Math.min(cardWidth / naturalWidth, artHeight / naturalHeight) * zoomScale;
           const imageWidth = naturalWidth * ratio;
           const imageHeight = naturalHeight * ratio;
-          const imageX = x + 1 + (artWidth - imageWidth) / 2 + offsetX * artWidth;
-          const imageY = artY + 1 + (frameHeight - imageHeight) / 2 + offsetY * frameHeight;
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(x + 1, artY + 1, artWidth, frameHeight);
-          ctx.clip();
-          ctx.drawImage(slot.source, imageX, imageY, imageWidth, imageHeight);
-          ctx.restore();
+          const imageX = (cardWidth - imageWidth) / 2 + offsetX * cardWidth;
+          const imageY = (artHeight - imageHeight) / 2 + offsetY * artHeight;
+          const artwork = document.createElement('canvas');
+          artwork.width = Math.ceil(cardWidth * scale);
+          artwork.height = Math.ceil(artHeight * scale);
+          const artCtx = artwork.getContext('2d');
+          artCtx.scale(artwork.width / cardWidth, artwork.height / artHeight);
+          artCtx.drawImage(source, imageX, imageY, imageWidth, imageHeight);
+          images.push({ artwork, x, artY, creditText, creditY, name: slot.name, direction: index % 2 ? -1 : 1 });
         }
-
-        ctx.textAlign = 'left';
-        label(slot.name, x + 10, y + 1 + monthHeight / 2, `700 12px ${theme('sans')}`, 'accent', cardWidth - 20);
-        ctx.textAlign = 'center';
-        label(slot.credit.value.trim(), x + cardWidth / 2, artY + artHeight + creditHeight / 2, `11px ${theme('sans')}`, 'muted', cardWidth - 16);
       });
 
-      return canvas;
+      const completeTime = borderTime + Math.max(0, images.length - 1) * monthInterval + (images.length ? entranceTime : 0);
+      const duration = completeTime + 1.4;
+
+      function drawMonthLabel(name, x, y, opacity) {
+        if (opacity > 0) {
+          output.save();
+          output.translate(x, y);
+          output.scale(66, 39);
+          output.globalAlpha = opacity;
+          const shadow = output.createRadialGradient(0, 0, 0, 0, 0, 1);
+          shadow.addColorStop(0, '#18111b91');
+          shadow.addColorStop(.53, '#18111b38');
+          shadow.addColorStop(1, '#18111b00');
+          output.fillStyle = shadow;
+          output.fillRect(0, 0, 1, 1);
+          output.restore();
+        }
+        output.save();
+        output.font = `700 12px ${theme('sans')}`;
+        output.textAlign = 'left';
+        output.fillStyle = opacity > .45 ? '#fff' : theme('accent');
+        if (opacity > .45) {
+          output.shadowColor = '#18111bbb';
+          output.shadowOffsetY = scale;
+          output.shadowBlur = 3 * scale;
+        }
+        output.fillText(name, x + 9, y + 14.5, cardWidth - 18);
+        output.restore();
+      }
+
+      function render(time = completeTime) {
+        output.drawImage(background, 0, 0);
+        output.save();
+        output.scale(scale, scale);
+        drawFrame(output, width, canvas.height / scale, clamp01(time / borderTime));
+        output.font = `11px ${theme('sans')}`;
+        output.textAlign = 'center';
+        output.textBaseline = 'middle';
+        output.fillStyle = theme('muted');
+        images.forEach(({ artwork, x, artY, creditText, creditY, name, direction }, index) => {
+          const progress = clamp01((time - borderTime - index * monthInterval) / entranceTime);
+          const remaining = (1 - progress) ** 3;
+          const opacity = 1 - remaining;
+          if (progress) {
+            output.save();
+            output.globalAlpha = opacity;
+            output.beginPath();
+            output.rect(x, artY, cardWidth, artHeight);
+            output.clip();
+            output.drawImage(artwork, x, artY + direction * remaining * artHeight, cardWidth, artHeight);
+            output.restore();
+            if (creditText) {
+              output.globalAlpha = opacity;
+              output.fillText(creditText, x + cardWidth / 2, creditY, cardWidth - 16);
+              output.globalAlpha = 1;
+            }
+          }
+          drawMonthLabel(name, x, artY, opacity);
+        });
+        output.restore();
+      }
+      return { canvas, output, render, duration, completeTime };
     }
 
-    save.addEventListener('click', async () => {
-      if (!year.reportValidity()) return;
-      save.disabled = true;
-      try {
-        const canvas = drawSheet();
-        const png = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-        if (!png) throw new Error('PNG encoding failed');
-        const url = URL.createObjectURL(png);
-        const link = document.createElement('a');
-        const name = pair.value.trim().replace(/[<>:"/\\|?*\u0000-\u001f]+/g, '_');
-        link.href = url;
-        link.download = [year.value, name, '일러스트 연말정산'].filter(Boolean).join(' ') + '.png';
-        document.body.append(link);
-        link.click();
-        link.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 30_000);
-        showStatus('PNG 다운로드를 시작했어요.');
-      } catch {
-        showStatus('PNG를 저장하지 못했어요. 다시 시도해 주세요.');
-      } finally {
-        save.disabled = pendingUploads > 0;
+    let previewAnimation = 0;
+    let previewScene;
+    function playPreview() {
+      cancelAnimationFrame(previewAnimation);
+      const start = performance.now();
+      previewScene.render(0);
+      function advance(now) {
+        const time = Math.max(0, (now - start) / 1000);
+        previewScene.render(time);
+        if (time < previewScene.completeTime) previewAnimation = requestAnimationFrame(advance);
       }
+      previewAnimation = requestAnimationFrame(advance);
+    }
+
+    document.querySelector('#preview').addEventListener('click', () => {
+      if (!validateYear()) return;
+      previewScene = createScene(1000);
+      previewCanvas.replaceChildren(previewScene.canvas);
+      previewDialog.showModal();
+      playPreview();
+    });
+    document.querySelector('#replay').addEventListener('click', playPreview);
+    previewDialog.addEventListener('close', () => {
+      cancelAnimationFrame(previewAnimation);
+      previewCanvas.replaceChildren();
+      previewScene = null;
+    });
+
+    let encoders;
+    function loadEncoders() {
+      encoders ||= new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = './vendor/encoders.js';
+        script.onload = () => resolve(window.YearEndEncoders);
+        script.onerror = () => {
+          script.remove();
+          encoders = undefined;
+          reject(new Error('저장 모듈을 불러오지 못했어요. 다시 시도해 주세요.'));
+        };
+        document.head.append(script);
+      });
+      return encoders;
+    }
+
+    async function encodeGif(scene) {
+      const { GIFEncoder, quantize, applyPalette } = await loadEncoders();
+      const gif = GIFEncoder();
+      const { canvas, output, completeTime, duration, render } = scene;
+      const step = .08;
+      const frames = Math.ceil(completeTime / step);
+      for (let index = 0; index <= frames; index++) {
+        render(index * step);
+        const rgba = output.getImageData(0, 0, canvas.width, canvas.height).data;
+        const palette = quantize(rgba, 256);
+        const pixels = applyPalette(rgba, palette);
+        const delay = index === frames ? Math.round((duration - index * step) * 100) * 10 : step * 1000;
+        gif.writeFrame(pixels, canvas.width, canvas.height, { palette, delay, repeat: 0 });
+        if (index % 4 === 0) {
+          showStatus(`GIF 만드는 중 · ${Math.round(100 * index / frames)}%`);
+          await new Promise(resolve => setTimeout(resolve, 0));
+        }
+      }
+      gif.finish();
+      return new Blob([gif.bytes()], { type: 'image/gif' });
+    }
+
+    async function encodeMp4(scene) {
+      const { Output, BufferTarget, Mp4OutputFormat, CanvasSource, canEncodeVideo } = await loadEncoders();
+      const { canvas, duration, completeTime, render } = scene;
+      const bitrate = 4_000_000;
+      const frameRate = 24;
+      if (!await canEncodeVideo('avc', { width: canvas.width, height: canvas.height, bitrate })) {
+        throw new Error('이 브라우저는 MP4 저장을 지원하지 않아요. Chrome이나 Edge에서 다시 열어 주세요.');
+      }
+      const output = new Output({ format: new Mp4OutputFormat(), target: new BufferTarget() });
+      const video = new CanvasSource(canvas, { codec: 'avc', bitrate });
+      output.addVideoTrack(video, { frameRate });
+      try {
+        await output.start();
+        const frames = Math.ceil(duration * frameRate);
+        for (let index = 0; index < frames; index++) {
+          const time = index / frameRate;
+          if (time <= completeTime + 1 / frameRate) render(time);
+          await video.add(time, 1 / frameRate);
+          if (index % 8 === 0) {
+            showStatus(`MP4 만드는 중 · ${Math.round(100 * index / frames)}%`);
+            await new Promise(resolve => setTimeout(resolve, 0));
+          }
+        }
+        video.close();
+        await output.finalize();
+        return new Blob([output.target.buffer], { type: 'video/mp4' });
+      } catch (error) {
+        if (!['finalized', 'canceled'].includes(output.state)) await output.cancel().catch(() => {});
+        throw error;
+      }
+    }
+
+    function download(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    }
+
+    document.querySelectorAll('[data-export]').forEach(button => {
+      button.addEventListener('click', async () => {
+        if (!validateYear()) return;
+        exporting = true;
+        updateToolbar();
+        const format = button.dataset.export;
+        const name = pair.value.trim().replace(/[<>:"/\\|?*\u0000-\u001f]+/g, '_');
+        const filename = [year.value, name, '일러스트 연말정산'].filter(Boolean).join(' ') + '.' + format;
+        showStatus(`${format.toUpperCase()} 준비 중…`);
+        try {
+          const widths = { png: 3000, gif: 720, mp4: 1440 };
+          const scene = createScene(widths[format], format);
+          let blob;
+          if (format === 'png') {
+            scene.render();
+            blob = await new Promise(resolve => scene.canvas.toBlob(resolve, 'image/png'));
+          } else if (format === 'gif') {
+            blob = await encodeGif(scene);
+          } else {
+            blob = await encodeMp4(scene);
+          }
+          if (!blob?.size) throw new Error('파일을 만들지 못했어요. 다시 시도해 주세요.');
+          download(blob, filename);
+          showStatus(`${format.toUpperCase()} 다운로드를 시작했어요.`);
+        } catch (error) {
+          console.error(error);
+          const message = error.message.startsWith('이 브라우저') || error.message.startsWith('저장 모듈')
+            ? error.message : `${format.toUpperCase()}를 저장하지 못했어요. 다시 시도해 주세요.`;
+          showStatus(message);
+        } finally {
+          exporting = false;
+          updateToolbar();
+        }
+      });
     });
   </script>
 </body>
