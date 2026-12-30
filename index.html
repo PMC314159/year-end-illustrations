@@ -312,28 +312,18 @@
     .upload-icon::after { transform: translate(-50%, -50%) rotate(90deg); }
     .credit {
       position: absolute;
-      right: 4px;
-      bottom: 3px;
+      right: 9px;
+      bottom: 7px;
       z-index: 2;
-      width: min(78%, 180px);
-      height: 23px;
-      padding: 0 5px;
-      border: 0;
-      border-radius: 3px;
-      background: transparent;
-      color: var(--sheet-muted);
-      font-size: 11px;
-      text-align: right;
-      text-overflow: ellipsis;
-    }
-    .credit:focus-visible { outline-offset: -3px; }
-    .credit:hover, .credit:focus { background: var(--sheet-paper); }
-    .has-image .credit:not(:focus, :hover) {
+      max-width: min(calc(78% - 10px), 170px);
+      overflow: hidden;
       color: var(--sheet-overlay);
+      font: 11px/15px var(--sans);
+      text-overflow: ellipsis;
       text-shadow: 0 1px 3px #18111bba, 0 0 2px #18111b98;
+      white-space: nowrap;
+      pointer-events: none;
     }
-    .credit::placeholder { color: var(--sheet-muted); }
-    .has-image .credit:not(:focus, :hover)::placeholder { color: var(--sheet-overlay); }
 
     .crop-dialog {
       width: min(420px, calc(100% - 24px));
@@ -379,6 +369,22 @@
     .crop-editor .crop-help { margin-top: 0; text-align: left; }
     .crop-editor .crop-actions { justify-content: flex-start; }
     .crop-controls { display: grid; gap: 7px; }
+    .crop-credit-field {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .crop-credit-field input {
+      width: 100%;
+      min-width: 0;
+      min-height: 32px;
+      padding: 5px 7px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: var(--field);
+    }
     .crop-slider {
       display: grid;
       grid-template-columns: 4.5em minmax(0, 1fr) 6em;
@@ -538,10 +544,14 @@
       <div class="crop-editor-body">
         <div class="crop-preview" id="crop-preview" tabindex="0" role="group" aria-label="일러스트 위치" aria-describedby="crop-help">
           <img class="art-image" id="crop-image" alt="" draggable="false">
+          <span class="credit" id="crop-credit-preview" hidden></span>
         </div>
         <div>
           <p class="crop-help" id="crop-help">드래그하거나 방향키로 위치를 조절하세요.</p>
           <div class="crop-controls">
+            <label class="crop-credit-field">커미션주
+              <input id="crop-credit" maxlength="60" autocomplete="off">
+            </label>
             <div class="crop-slider">
               <label for="zoom">확대·축소</label>
               <input id="zoom" type="range" min="50" max="400" step="1" value="100">
@@ -603,7 +613,7 @@
         </span>
       </button>
       <input class="file" type="file" accept="image/*" hidden>
-      <input class="credit" type="text" placeholder="커미션주" maxlength="60" autocomplete="off">
+      <span class="credit" hidden></span>
     </section>
   </template>
   <script>
@@ -630,6 +640,8 @@
     const cropEditor = document.querySelector('#crop-editor');
     const cropPreview = document.querySelector('#crop-preview');
     const cropImage = document.querySelector('#crop-image');
+    const cropCredit = document.querySelector('#crop-credit');
+    const cropCreditPreview = document.querySelector('#crop-credit-preview');
     const cropFile = document.querySelector('#crop-file');
     const cropStatus = document.querySelector('#crop-status');
     const closeCropButton = document.querySelector('#close-crop');
@@ -648,6 +660,7 @@
     let cropSlot;
     let draftCrop;
     let draftImage;
+    let draftCredit = '';
     let cropRevision = 0;
     let drag;
 
@@ -941,7 +954,18 @@
     }
 
     function currentArtwork(slot) {
-      return slot === cropSlot ? { source: draftImage, crop: draftCrop } : slot;
+      return slot === cropSlot ? { source: draftImage, crop: draftCrop, credit: draftCredit } : slot;
+    }
+
+    function updateCredit(slot) {
+      const { source, credit } = currentArtwork(slot);
+      const text = source ? credit.trim() : '';
+      slot.creditLabel.textContent = text;
+      slot.creditLabel.hidden = !text;
+      if (slot === cropSlot) {
+        cropCreditPreview.textContent = text;
+        cropCreditPreview.hidden = !text;
+      }
     }
 
     function updateSlot(slot) {
@@ -961,6 +985,7 @@
         slot.art.removeAttribute('aria-expanded');
       }
       applyImageTransform(slot.image, crop);
+      updateCredit(slot);
       showStatus();
     }
 
@@ -990,6 +1015,9 @@
         cropSlot = slot;
         draftCrop = { ...slot.crop };
         draftImage = slot.source;
+        draftCredit = slot.credit;
+        cropCredit.value = draftCredit;
+        updateCredit(slot);
         cropImage.src = slot.source.src;
         cropStatus.hidden = true;
         closeCropButton.disabled = false;
@@ -1035,6 +1063,10 @@
     });
     moveX.addEventListener('input', () => positionCrop(moveX.valueAsNumber / 100, draftCrop.y));
     moveY.addEventListener('input', () => positionCrop(draftCrop.x, moveY.valueAsNumber / 100));
+    cropCredit.addEventListener('input', () => {
+      draftCredit = cropCredit.value;
+      updateCredit(cropSlot);
+    });
     document.querySelector('#reset-crop').addEventListener('click', () => {
       draftCrop = { ...defaultCrop };
       updateCropPreview();
@@ -1085,6 +1117,7 @@
           slot.source = draftImage;
         }
         slot.crop = draftCrop;
+        slot.credit = draftCredit.trim();
       } else if (draftImage !== slot.source) {
         URL.revokeObjectURL(draftImage.src);
       }
@@ -1093,6 +1126,7 @@
       cropImage.removeAttribute('src');
       cropSlot = null;
       draftImage = null;
+      draftCredit = '';
       drag = null;
       updateSlot(slot);
       if (restoreFocus) slot.art.focus();
@@ -1145,14 +1179,14 @@
         image: card.querySelector('.art-image'),
         prompt: card.querySelector('.upload-prompt'),
         remove: card.querySelector('.remove'),
-        credit: card.querySelector('.credit'),
+        creditLabel: card.querySelector('.credit'),
+        credit: '',
         file: card.querySelector('.file'),
         source: null,
         crop: { ...defaultCrop },
         revision: 0,
       };
       card.querySelector('.month-name').textContent = slot.name;
-      slot.credit.setAttribute('aria-label', `${slot.name} 커미션주`);
       slot.remove.setAttribute('aria-label', `${slot.name} 일러스트 삭제`);
       slot.art.addEventListener('click', () => {
         if (slot.source) openCrop(slot);
@@ -1408,7 +1442,7 @@
       const styles = getComputedStyle(sheet);
       const pairStyle = getComputedStyle(sheetPair);
       const tokens = [
-        'sheet-paper', 'sheet-ink', 'sheet-muted', 'sheet-accent',
+        'sheet-paper', 'sheet-ink', 'sheet-accent',
         'sheet-well', 'sheet-frame', 'sheet-overlay', 'sans', 'stagger', 'row-gap',
       ];
       const theme = Object.fromEntries(tokens.map(name => [name, styles.getPropertyValue(`--${name}`).trim()]));
@@ -1452,7 +1486,7 @@
       ctx.fillText(pair.value.trim(), width / 2, 83, width - 2 * margin);
 
       const tiles = slots.map((slot, index) => {
-        const { source, crop } = currentArtwork(slot);
+        const { source, crop, credit } = currentArtwork(slot);
         const x = margin + (index % columns) * (cardWidth + gap);
         const y = gridTop + Math.floor(index / columns) * (rowHeight + rowGap) + (index % 2) * stagger;
         const tile = document.createElement('canvas');
@@ -1463,7 +1497,7 @@
         tileCtx.fillStyle = theme['sheet-well'];
         tileCtx.fillRect(0, 0, cardWidth, artHeight);
 
-        const creditText = slot.credit.value.trim();
+        const creditText = source ? credit.trim() : '';
         if (source) {
           const { naturalWidth, naturalHeight } = source;
           const { x: offsetX, y: offsetY, scale: zoomScale } = crop;
@@ -1496,11 +1530,9 @@
         if (creditText) {
           tileCtx.font = `11px ${theme.sans}`;
           tileCtx.textAlign = 'right';
-          tileCtx.fillStyle = source ? theme['sheet-overlay'] : theme['sheet-muted'];
-          if (source) {
-            tileCtx.shadowColor = '#18111bba';
-            tileCtx.shadowBlur = 3 * scale;
-          }
+          tileCtx.fillStyle = theme['sheet-overlay'];
+          tileCtx.shadowColor = '#18111bba';
+          tileCtx.shadowBlur = 3 * scale;
           tileCtx.fillText(creditText, cardWidth - 9, artHeight - 14.5, Math.min(cardWidth * .78, 180) - 10);
         }
         return { tile, x, y, artHeight, direction: index % 2 ? -1 : 1 };
